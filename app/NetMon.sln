@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NetMon.Core", "NetMon.Core\NetMon.Core.csproj", "{176666EF-6A84-4BBE-9EDB-8DBCF94921DD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NetMon.App", "NetMon.App\NetMon.App.csproj", "{3742395E-47B1-4A08-AD1F-15E20D8C476D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NetMon.Tests", "NetMon.Tests\NetMon.Tests.csproj", "{142DB571-E4C5-452C-88FC-E29207EDA64D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{176666EF-6A84-4BBE-9EDB-8DBCF94921DD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{176666EF-6A84-4BBE-9EDB-8DBCF94921DD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{176666EF-6A84-4BBE-9EDB-8DBCF94921DD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{176666EF-6A84-4BBE-9EDB-8DBCF94921DD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3742395E-47B1-4A08-AD1F-15E20D8C476D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3742395E-47B1-4A08-AD1F-15E20D8C476D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3742395E-47B1-4A08-AD1F-15E20D8C476D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3742395E-47B1-4A08-AD1F-15E20D8C476D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{142DB571-E4C5-452C-88FC-E29207EDA64D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{142DB571-E4C5-452C-88FC-E29207EDA64D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{142DB571-E4C5-452C-88FC-E29207EDA64D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{142DB571-E4C5-452C-88FC-E29207EDA64D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

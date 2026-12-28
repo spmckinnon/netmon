@@ -1,0 +1,166 @@
+namespace NetMon.Core;
+
+/// <summary>Instantaneous (per-poll) rates, bytes per second, summed per tab.</summary>
+public sealed record TrafficRates(
+    double InternetDownloadBytesPerSecond,
+    double InternetUploadBytesPerSecond,
+    double LanDownloadBytesPerSecond,
+    double LanUploadBytesPerSecond);
+
+/// <summary>One flushed 4-second bucket: the average rate over its samples.
+/// The main graph keeps the last 30 buckets (120 seconds).</summary>
+public sealed record BucketPoint(
+    DateTimeOffset BucketStartUtc,
+    double DownloadBytesPerSecond,
+    double UploadBytesPerSecond);
+
+/// <summary>
+/// Polls counter snapshots, computes rate = counter delta / elapsed time, and
+/// flushes 4-second average buckets for the main graph.
+///
+/// Pure and synchronous via <see cref="Ingest"/>; <see cref="PollOnce"/> and
+/// <see cref="Start"/> are thin wrappers over an injected <see cref="ICounterSource"/>.
+/// Numbers update on every poll; buckets (and therefore the graph) only on flush.
+/// </summary>
+public sealed class TrafficService
+{
+    public const int BucketSeconds = 4;
+    public const int MaxBuckets = 30; // 30 x 4s = 120s window
+
+    private readonly ICounterSource _source;
+    private readonly Func<DateTimeOffset> _clock;
+    private readonly Dictionary<string, (AdapterSnapshot Snapshot, DateTimeOffset AtUtc)> _previous = new();
+
+    private readonly Queue<BucketPoint> _buckets = new();
+    private double _bucketDownSum;
+    private double _bucketUpSum;
+    private int _bucketSampleCount;
+    private DateTimeOffset? _bucketStartUtc;
+
+    private CancellationTokenSource? _cts;
+    private Task? _pollTask;
+
+    public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null)
+    {
+        _source = source ?? throw new ArgumentNullException(nameof(source));
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
+    }
+
+    public TrafficRates CurrentRates { get; private set; } = new(0, 0, 0, 0);
+
+    /// <summary>Flushed buckets, oldest first, at most <see cref="MaxBuckets"/>.</summary>
+    public IReadOnlyList<BucketPoint> Buckets => _buckets.ToArray();
+
+    /// <summary>Raised once per poll, before any bucket flush.</summary>
+    public event Action<TrafficRates>? RatesUpdated;
+
+    /// <summary>Raised only when a 4-second bucket flushes (graph redraw trigger).</summary>
+    public event Action<IReadOnlyList<BucketPoint>>? BucketFlushed;
+
+    public void PollOnce() => Ingest(_source.TakeSnapshot(), _clock());
+
+    /// <summary>Background 1-second polling. No-op if already running.</summary>
+    public void Start()
+    {
+        if (_pollTask is { IsCompleted: false }) return;
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        _pollTask = Task.Run(async () =>
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try { PollOnce(); } catch { /* transient adapter errors: keep polling */ }
+                try { await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { break; }
+            }
+        }, ct);
+    }
+
+    public void Stop()
+    {
+        _cts?.Cancel();
+        _cts = null;
+    }
+
+    public void Ingest(IReadOnlyList<AdapterSnapshot> snapshots, DateTimeOffset nowUtc)
+    {
+        if (snapshots is null) throw new ArgumentNullException(nameof(snapshots));
+
+        double internetDown = 0, internetUp = 0, lanDown = 0, lanUp = 0;
+        var hadRate = false;
+
+        foreach (var snapshot in snapshots)
+        {
+            if (!_previous.TryGetValue(snapshot.Id, out var prev))
+            {
+                // First sighting: establish a baseline, no rate yet.
+                _previous[snapshot.Id] = (snapshot, nowUtc);
+                continue;
+            }
+
+            var dt = (nowUtc - prev.AtUtc).TotalSeconds;
+            if (dt <= 0)
+            {
+                _previous[snapshot.Id] = (snapshot, nowUtc);
+                continue;
+            }
+
+            // Counter reset (went backwards): delta is the new value alone.
+            var downDelta = snapshot.BytesReceived < prev.Snapshot.BytesReceived
+                ? snapshot.BytesReceived
+                : snapshot.BytesReceived - prev.Snapshot.BytesReceived;
+            var upDelta = snapshot.BytesSent < prev.Snapshot.BytesSent
+                ? snapshot.BytesSent
+                : snapshot.BytesSent - prev.Snapshot.BytesSent;
+
+            var downRate = downDelta / dt;
+            var upRate = upDelta / dt;
+            hadRate = true;
+            if (TabClassifier.Classify(snapshot) == TrafficTab.Internet)
+            {
+                internetDown += downRate; internetUp += upRate;
+            }
+            else
+            {
+                lanDown += downRate; lanUp += upRate;
+            }
+
+            _previous[snapshot.Id] = (snapshot, nowUtc);
+        }
+
+        CurrentRates = new TrafficRates(internetDown, internetUp, lanDown, lanUp);
+        RatesUpdated?.Invoke(CurrentRates);
+
+        // Bucket Internet rates (main graph is Internet-only for this issue;
+        // LAN bucketing rides the same flush seam in a later ticket).
+        // Only bucket when at least one adapter produced a rate this poll.
+        if (hadRate)
+        {
+            _bucketStartUtc ??= nowUtc;
+            _bucketDownSum += internetDown;
+            _bucketUpSum += internetUp;
+            _bucketSampleCount++;
+
+            if (_bucketSampleCount >= BucketSeconds ||
+                (nowUtc - _bucketStartUtc.Value).TotalSeconds >= BucketSeconds)
+            {
+                FlushBucket();
+            }
+        }
+    }
+
+    private void FlushBucket()
+    {
+        if (_bucketSampleCount == 0) return;
+        _buckets.Enqueue(new BucketPoint(
+            _bucketStartUtc ?? DateTimeOffset.UtcNow,
+            _bucketDownSum / _bucketSampleCount,
+            _bucketUpSum / _bucketSampleCount));
+        while (_buckets.Count > MaxBuckets) _buckets.Dequeue();
+        _bucketDownSum = 0;
+        _bucketUpSum = 0;
+        _bucketSampleCount = 0;
+        _bucketStartUtc = null;
+        BucketFlushed?.Invoke(_buckets.ToArray());
+    }
+}

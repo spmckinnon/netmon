@@ -1,0 +1,57 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using NetMon.Core;
+
+namespace NetMon.App;
+
+/// <summary>
+/// Self-drawn main graph: download and upload overlaid on ONE shared auto
+/// scale. Drawn only when a 4-second bucket flushes (30 points / 120s).
+/// Download first with fill, upload on top (spec / ADR 0002).
+/// </summary>
+public partial class LiveChart : System.Windows.Controls.UserControl
+{
+    public LiveChart()
+    {
+        InitializeComponent();
+    }
+
+    public void Draw(IReadOnlyList<BucketPoint> buckets)
+    {
+        DownloadFill.Points.Clear();
+        DownloadLine.Points.Clear();
+        UploadLine.Points.Clear();
+
+        var plot = ChartCanvas.RenderSize;
+        if (plot.Width <= 0 || plot.Height <= 0 || buckets.Count == 0)
+        {
+            ScaleLabel.Text = "No data yet";
+            return;
+        }
+
+        var max = buckets.Max(b => Math.Max(b.DownloadBytesPerSecond, b.UploadBytesPerSecond));
+        if (max <= 0) max = 1;
+        var scaleMax = max * 1.1; // headroom
+        ScaleLabel.Text = $"Scale: {FormatRate(scaleMax)}";
+
+        // Reserve right slots for missing history so the window stays 30-wide:
+        // x is anchored to the right edge (latest bucket at the right).
+        var slotWidth = plot.Width / TrafficService.MaxBuckets;
+        double Y(double value) => plot.Height - (value / scaleMax) * plot.Height;
+        double X(int index) => plot.Width - (TrafficService.MaxBuckets - index) * slotWidth + slotWidth / 2;
+
+        for (var i = 0; i < buckets.Count; i++)
+        {
+            var x = X(i);
+            DownloadLine.Points.Add(new Point(x, Y(buckets[i].DownloadBytesPerSecond)));
+            UploadLine.Points.Add(new Point(x, Y(buckets[i].UploadBytesPerSecond)));
+            DownloadFill.Points.Add(new Point(x, Y(buckets[i].DownloadBytesPerSecond)));
+        }
+        // Close the download fill along the baseline.
+        DownloadFill.Points.Add(new Point(X(buckets.Count - 1), plot.Height));
+        DownloadFill.Points.Add(new Point(X(0), plot.Height));
+    }
+
+    internal static string FormatRate(double bytesPerSecond) => RateFormatter.Format(bytesPerSecond);
+}
