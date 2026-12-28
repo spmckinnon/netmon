@@ -52,12 +52,15 @@ public partial class FirstRunWindow : Window
             ? null
             : AdapterCombo.SelectedItem as AdapterInfo is { } picked ? picked.Id : null;
 
-        var settings = new AppSettings(
-            HasCompletedFirstRun: true,
-            Theme: LightThemeRadio.IsChecked == true ? ThemeMode.Light : ThemeMode.Dark,
-            StartWithWindows: StartWithWindowsCheck.IsChecked == true,
-            HideToTrayOnClose: HideToTrayCheck.IsChecked == true,
-            SelectedAdapterId: selectedAdapterId);
+        // Start from existing settings so graph colours / LAN override survive first run.
+        var settings = _store.Current with
+        {
+            HasCompletedFirstRun = true,
+            Theme = LightThemeRadio.IsChecked == true ? ThemeMode.Light : ThemeMode.Dark,
+            StartWithWindows = StartWithWindowsCheck.IsChecked == true,
+            HideToTrayOnClose = HideToTrayCheck.IsChecked == true,
+            SelectedAdapterId = selectedAdapterId,
+        };
         _store.Save(settings);
         if (settings.StartWithWindows)
             _startupEntry.SetEnabled(true, Environment.ProcessPath!);

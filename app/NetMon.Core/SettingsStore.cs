@@ -25,6 +25,42 @@ public sealed class SettingsStore
     /// <summary>Current settings, kept in sync with the file by <see cref="LanAdapterId"/>.</summary>
     public AppSettings Current { get; set; }
 
+    /// <summary>Graph colours for every chart/bar. Setting persists immediately
+    /// and raises <see cref="ColoursChanged"/> on a real change. Each colour is
+    /// normalized to #RRGGBB; an invalid value keeps the current one.</summary>
+    public GraphColours Colours
+    {
+        get => Current.Colours;
+        set
+        {
+            var next = new GraphColours(
+                GraphColours.NormalizeHex(value.Download) ?? Current.Colours.Download,
+                GraphColours.NormalizeHex(value.Upload) ?? Current.Colours.Upload);
+            if (Current.Colours == next) return;
+            Current = Current with { Colours = next };
+            Save(Current);
+            ColoursChanged?.Invoke(next);
+        }
+    }
+
+    public event Action<GraphColours>? ColoursChanged;
+
+    /// <summary>Theme (dark default / classic light). Setting persists
+    /// immediately and raises <see cref="ThemeChanged"/> on a real change.</summary>
+    public ThemeMode Theme
+    {
+        get => Current.Theme;
+        set
+        {
+            if (Current.Theme == value) return;
+            Current = Current with { Theme = value };
+            Save(Current);
+            ThemeChanged?.Invoke(value);
+        }
+    }
+
+    public event Action<ThemeMode>? ThemeChanged;
+
     /// <summary>Id of the adapter treated as LAN, or null for auto-detect.
     /// Setting it persists immediately and raises <see cref="Changed"/> on a real change.</summary>
     public string? LanAdapterId

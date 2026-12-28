@@ -30,15 +30,15 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock Text="Download: " Foreground="#4CAF50"/>
+                        <TextBlock x:Name="InternetDownloadLabel" Text="Download: " Foreground="#4CAF50"/>
                         <TextBlock x:Name="InternetDownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                        <TextBlock Text="Upload: " Foreground="#FF9800"/>
+                        <TextBlock x:Name="InternetUploadLabel" Text="Upload: " Foreground="#FF9800"/>
                         <TextBlock x:Name="InternetUploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
                     </StackPanel>
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock Text="Session download: " Foreground="#AAAAAA"/>
+                        <TextBlock Text="Session download: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
                         <TextBlock x:Name="InternetSessionDownloadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                        <TextBlock Text="Session upload: " Foreground="#AAAAAA"/>
+                        <TextBlock Text="Session upload: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
                         <TextBlock x:Name="InternetSessionUploadText" Text="0 B" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
                     </StackPanel>
                     <local:LiveChart x:Name="InternetChart" Grid.Row="2" Margin="0,0,0,8"/>
@@ -52,15 +52,15 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock Text="Download: " Foreground="#4CAF50"/>
+                        <TextBlock x:Name="LanDownloadLabel" Text="Download: " Foreground="#4CAF50"/>
                         <TextBlock x:Name="LanDownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                        <TextBlock Text="Upload: " Foreground="#FF9800"/>
+                        <TextBlock x:Name="LanUploadLabel" Text="Upload: " Foreground="#FF9800"/>
                         <TextBlock x:Name="LanUploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
                     </StackPanel>
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock Text="Session download: " Foreground="#AAAAAA"/>
+                        <TextBlock Text="Session download: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
                         <TextBlock x:Name="LanSessionDownloadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                        <TextBlock Text="Session upload: " Foreground="#AAAAAA"/>
+                        <TextBlock Text="Session upload: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
                         <TextBlock x:Name="LanSessionUploadText" Text="0 B" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
                     </StackPanel>
                     <local:LiveChart x:Name="LanChart" Grid.Row="2" Margin="0,0,0,8"/>

@@ -1,19 +1,33 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using NetMon.Core;
+using Color = System.Windows.Media.Color;
+using ColorConverter = System.Windows.Media.ColorConverter;
+using ComboBox = System.Windows.Controls.ComboBox;
+using TextBox = System.Windows.Controls.TextBox;
 
 namespace NetMon.App;
 
-/// <summary>Minimal Settings: pick the LAN adapter (or Auto). The choice is
-/// persisted in <see cref="SettingsStore"/> and reclassifies traffic live.</summary>
+/// <summary>Settings: theme + download/upload graph colours (presets, palette
+/// or hex) and the LAN adapter override. All changes persist in
+/// <see cref="SettingsStore"/> and apply immediately via its events.</summary>
 public partial class SettingsWindow : Window
 {
     private sealed record AdapterRow(string Name, string Gateway, string Classification);
     private sealed record LanChoice(string Display, string? Id);
 
+    private static readonly string[] Palette =
+    {
+        "#4CAF50", "#2196F3", "#00BCD4", "#9C27B0", "#E91E63", "#FF9800",
+        "#FFEB3B", "#8BC34A", "#009688", "#E53935", "#FF5722", "#607D8B",
+    };
+
     private readonly ICounterSource _provider;
     private readonly SettingsStore _store;
     private readonly List<AdapterSnapshot> _adapters = new();
+    private bool _syncing;
 
     public SettingsWindow(ICounterSource provider, SettingsStore store)
     {
@@ -21,7 +35,86 @@ public partial class SettingsWindow : Window
         _provider = provider;
         _store = store;
         OverlayCheck.IsChecked = _store.OverlayEnabled; // fires handler: store no-op, harmless
+        PresetCombo.ItemsSource = GraphColours.Presets;
+        DownloadPalette.ItemsSource = Palette;
+        UploadPalette.ItemsSource = Palette;
+        _store.ColoursChanged += SyncColours;
+        _store.ThemeChanged += SyncTheme;
+        SyncTheme(_store.Theme);
+        SyncColours(_store.Colours);
         RefreshAdapters();
+        Closed += (_, _) => { _store.ColoursChanged -= SyncColours; _store.ThemeChanged -= SyncTheme; };
+    }
+
+    private void SyncTheme(ThemeMode theme)
+    {
+        _syncing = true;
+        try
+        {
+            DarkThemeRadio.IsChecked = theme != ThemeMode.Light;
+            LightThemeRadio.IsChecked = theme == ThemeMode.Light;
+        }
+        finally { _syncing = false; }
+    }
+
+    private void SyncColours(GraphColours colours)
+    {
+        _syncing = true;
+        try
+        {
+            DownloadHexBox.Text = colours.Download;
+            UploadHexBox.Text = colours.Upload;
+            SetSwatch(DownloadSwatch, colours.Download);
+            SetSwatch(UploadSwatch, colours.Upload);
+            DownloadPalette.SelectedItem = Palette.Contains(colours.Download) ? colours.Download : null;
+            UploadPalette.SelectedItem = Palette.Contains(colours.Upload) ? colours.Upload : null;
+            PresetCombo.SelectedItem = GraphColours.Presets.FirstOrDefault(p => p.Colours == colours);
+        }
+        finally { _syncing = false; }
+    }
+
+    private static void SetSwatch(Border swatch, string hex)
+    {
+        try { swatch.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); }
+        catch { /* invalid: keep previous */ }
+    }
+
+    private void ThemeRadio_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_syncing || !IsLoaded) return;
+        _store.Theme = LightThemeRadio.IsChecked == true ? ThemeMode.Light : ThemeMode.Dark;
+    }
+
+    private void PresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncing || PresetCombo.SelectedItem is not GraphColourPreset preset) return;
+        _store.Colours = preset.Colours; // SyncColours follows via ColoursChanged
+    }
+
+    private void Palette_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncing || sender is not ComboBox { SelectedItem: string hex }) return;
+        ApplyHex((sender as ComboBox)?.Tag as string == "Upload", hex);
+    }
+
+    private void HexBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && sender is TextBox box) { ApplyHex(box.Tag as string == "Upload", box.Text); box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)); }
+    }
+
+    private void HexBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_syncing || sender is not TextBox box) return;
+        ApplyHex(box.Tag as string == "Upload", box.Text);
+    }
+
+    private void ApplyHex(bool upload, string text)
+    {
+        var normalized = GraphColours.NormalizeHex(text);
+        if (normalized is null) { SyncColours(_store.Colours); return; } // revert to stored value
+        _store.Colours = upload
+            ? _store.Colours with { Upload = normalized }
+            : _store.Colours with { Download = normalized };
     }
 
     private void RefreshAdapters()
@@ -48,7 +141,6 @@ public partial class SettingsWindow : Window
     {
         if (LanAdapterCombo.SelectedItem is not LanChoice choice) return;
         _store.LanAdapterId = choice.Id; // persists; TrafficService reads it live
-        // Refresh classifications without rebuilding the combo (avoid recursion).
         AdapterList.ItemsSource = _adapters
             .GroupBy(a => a.Id).Select(g => g.First())
             .Select(a => new AdapterRow(a.Name, a.HasDefaultGateway ? "Yes" : "No",
