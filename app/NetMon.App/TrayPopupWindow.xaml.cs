@@ -20,8 +20,8 @@ namespace NetMon.App;
 /// losing focus does not close it. Double-click on the tray icon opens the
 /// main window instead (handled by MainWindow).
 ///
-/// Drag anywhere in the window to move, drag any corner to resize; both are
-/// persisted as <see cref="PopupBounds"/> on a debounce and on close, and
+/// Drag anywhere in the window to move, drag any corner or edge to resize;
+/// both are persisted as <see cref="PopupBounds"/> on a debounce and on close, and
 /// restored on next open. Transparency is <see cref="Window.Opacity"/> from the
 /// <c>PopupOpacity</c> setting (Settings slider, persisted).
 /// </summary>
@@ -37,7 +37,7 @@ public partial class TrayPopupWindow : Window
     private double _moveStartLeft;
     private double _moveStartTop;
 
-    private string? _resizeCorner;
+    private string? _resizeGrip;
     private PopupBounds _resizeStart = new(0, 0, 0, 0);
     private Point _resizeStartCursor;
 
@@ -120,11 +120,11 @@ public partial class TrayPopupWindow : Window
 
     // Manual drag instead of DragMove(): capture the mouse and move by
     // cursor delta, same pattern as the corner resize. Anywhere in the
-    // window (chart, legend, header) starts a move; the corner handles
+    // window (chart, legend, header) starts a move; the corner/edge grips
     // set e.Handled on their own down, so they resize instead.
     private void Body_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState != MouseButtonState.Pressed || _resizeCorner is not null) return;
+        if (e.ButtonState != MouseButtonState.Pressed || _resizeGrip is not null) return;
         _moving = true;
         _moveStartCursor = CursorPositionDip();
         _moveStartLeft = Left;
@@ -151,31 +151,31 @@ public partial class TrayPopupWindow : Window
         e.Handled = true;
     }
 
-    private void CornerHandle_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void ResizeHandle_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState != MouseButtonState.Pressed || sender is not Border handle) return;
-        _resizeCorner = handle.Tag as string;
+        _resizeGrip = handle.Tag as string;
         _resizeStart = new PopupBounds(Left, Top, Width, Height);
         _resizeStartCursor = CursorPositionDip();
         handle.CaptureMouse();
         e.Handled = true;
     }
 
-    private void CornerHandle_MouseMove(object sender, MouseEventArgs e)
+    private void ResizeHandle_MouseMove(object sender, MouseEventArgs e)
     {
-        if (_resizeCorner is null || Mouse.LeftButton != MouseButtonState.Pressed) return;
+        if (_resizeGrip is null || Mouse.LeftButton != MouseButtonState.Pressed) return;
         var current = CursorPositionDip();
-        var resized = PopupGeometry.ResizeCorner(_resizeStart, _resizeCorner,
+        var resized = PopupGeometry.ResizeCorner(_resizeStart, _resizeGrip,
             current.X - _resizeStartCursor.X, current.Y - _resizeStartCursor.Y);
         Left = resized.Left; Top = resized.Top;
         Width = resized.Width; Height = resized.Height;
         e.Handled = true;
     }
 
-    private void CornerHandle_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void ResizeHandle_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (_resizeCorner is null) return;
-        _resizeCorner = null;
+        if (_resizeGrip is null) return;
+        _resizeGrip = null;
         (sender as Border)?.ReleaseMouseCapture();
         SaveBounds();
         e.Handled = true;
