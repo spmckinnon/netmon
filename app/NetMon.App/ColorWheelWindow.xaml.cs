@@ -91,7 +91,6 @@ public partial class ColorWheelWindow : Window
         var radius = Math.Min(Math.Sqrt(dx * dx + dy * dy), WheelSize / 2.0);
         _hue = (Math.Atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
         _saturation = radius / (WheelSize / 2.0);
-        System.IO.File.WriteAllText("wheel_debug.txt", $"pos=({pos.X:F1},{pos.Y:F1}) hue={_hue:F1} sat={_saturation:F3}");
         UpdatePreview();
     }
 
