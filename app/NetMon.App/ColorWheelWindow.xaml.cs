@@ -68,7 +68,7 @@ public partial class ColorWheelWindow : Window
     {
         var p = e.GetPosition(WheelCanvas);
         _dragging = true;
-        WheelCanvas.CaptureMouse();
+        (sender as UIElement)?.CaptureMouse(); // capture on the Image so MouseMove/Up keep firing during the drag
         PickFromWheel(p);
         e.Handled = true;
     }
@@ -81,7 +81,7 @@ public partial class ColorWheelWindow : Window
     private void Wheel_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         _dragging = false;
-        WheelCanvas.ReleaseMouseCapture();
+        (sender as UIElement)?.ReleaseMouseCapture();
     }
 
     private void PickFromWheel(Point pos)
