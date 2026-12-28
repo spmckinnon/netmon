@@ -13,9 +13,13 @@ public partial class MainWindow : Window
     private readonly NetworkInterfaceProvider _provider = new();
     private readonly TrafficService _service;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly SettingsStore _store;
     private readonly IStartupEntry _startupEntry = new WindowsStartupEntry();
     private readonly NotifyIcon _trayIcon;
+    private readonly HoverCardWindow _hoverCard = new();
+    private double _lastInternetDownloadBytesPerSecond;
+    private double _lastInternetUploadBytesPerSecond;
     private AppSettings _settings;
     private bool _exiting;
     private bool _settingsLoaded;
@@ -58,12 +62,28 @@ public partial class MainWindow : Window
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => ShowFromTray();
         _trayIcon.Click += (_, _) => HandleTrayClick();
+        // #11 hover card: NotifyIcon has no MouseHover/MouseLeave, so MouseMove
+        // opens it and _hoverTimer (cursor vs TrayNotifyWnd) closes it on
+        // mouse-out. No Click here, so hovering never opens the #7 5-min popup.
+        _trayIcon.MouseMove += (_, _) => Dispatcher.Invoke(() =>
+        {
+            ShowHoverCard();
+            if (!_hoverTimer.IsEnabled) _hoverTimer.Start();
+        });
+        _hoverTimer.Tick += (_, _) =>
+        {
+            if (!TrayAnchor.ContainsCursor()) { _hoverCard.HideCard(); _hoverTimer.Stop(); }
+        };
 
         // Numbers tick every second; the graph redraws only on bucket flush.
         // Each tab shows only its own rates/session/buckets; the tray stays
         // Internet-only. Both panes are kept current, so switching is instant.
         _service.RatesUpdated += rates => Dispatcher.Invoke(() =>
         {
+            _lastInternetDownloadBytesPerSecond = rates.InternetDownloadBytesPerSecond;
+            _lastInternetUploadBytesPerSecond = rates.InternetUploadBytesPerSecond;
+            if (_hoverCard.IsVisible)
+                _hoverCard.UpdateRates(_lastInternetDownloadBytesPerSecond, _lastInternetUploadBytesPerSecond);
             InternetDownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
             InternetUploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
             LanDownloadText.Text = RateFormatter.Format(rates.LanDownloadBytesPerSecond);
@@ -92,6 +112,12 @@ public partial class MainWindow : Window
             if (_service.GetBuckets(TrafficTab.Internet).Count > 0) InternetChart.Draw(_service.GetBuckets(TrafficTab.Internet));
             if (_service.GetBuckets(TrafficTab.Lan).Count > 0) LanChart.Draw(_service.GetBuckets(TrafficTab.Lan));
         };
+    }
+
+    private void ShowHoverCard()
+    {
+        _hoverCard.UpdateRates(_lastInternetDownloadBytesPerSecond, _lastInternetUploadBytesPerSecond);
+        _hoverCard.ShowNearTray();
     }
 
     private void UpdateTrayIcon(double downloadBytesPerSecond, double uploadBytesPerSecond)
@@ -181,6 +207,9 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        _hoverTimer.Stop();
+        _hoverCard.HideCard();
+        _hoverCard.Close();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _history.Dispose();
