@@ -10,9 +10,7 @@ public sealed record AppSettings(
     bool StartWithWindows = true,
     bool HideToTrayOnClose = true,
     string? SelectedAdapterId = null,
-    string? LanAdapterId = null,
-    /// <summary>Floating always-on-top dual-bar overlay. Default on; toggle in Settings.</summary>
-    bool OverlayEnabled = true)
+    string? LanAdapterId = null)
 {
     /// <summary>Graph colours for every chart/bar. Defaults to the previous
     /// hardcoded download/upload colours.</summary>

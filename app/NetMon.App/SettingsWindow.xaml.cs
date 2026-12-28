@@ -34,7 +34,6 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         _provider = provider;
         _store = store;
-        OverlayCheck.IsChecked = _store.OverlayEnabled; // fires handler: store no-op, harmless
         PresetCombo.ItemsSource = GraphColours.Presets;
         DownloadPalette.ItemsSource = Palette;
         UploadPalette.ItemsSource = Palette;
@@ -157,9 +156,6 @@ public partial class SettingsWindow : Window
         _store.LanAdapterId = choice.Id; // persists; TrafficService reads it live
         AdapterList.ItemsSource = BuildAdapterRows();
     }
-
-    private void OverlayCheck_Changed(object sender, RoutedEventArgs e)
-        => _store.OverlayEnabled = OverlayCheck.IsChecked == true; // persists; MainWindow reacts via OverlayChanged
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }
