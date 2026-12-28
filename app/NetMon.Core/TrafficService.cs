@@ -44,11 +44,12 @@ public sealed class TrafficService
     private readonly string? _internetAdapterId;
     private readonly Dictionary<string, (AdapterSnapshot Snapshot, DateTimeOffset AtUtc)> _previous = new();
 
-    private readonly Queue<BucketPoint> _buckets = new();
+    private readonly Dictionary<TrafficTab, BucketState> _bucketStates = new()
+    {
+        [TrafficTab.Internet] = new(),
+        [TrafficTab.Lan] = new(),
+    };
     private long _sessionInternetDown, _sessionInternetUp, _sessionLanDown, _sessionLanUp;
-    private double _bucketDownSum;
-    private double _bucketUpSum;
-    private int _bucketSampleCount;
     private DateTimeOffset? _bucketStartUtc;
 
     private CancellationTokenSource? _cts;
@@ -81,8 +82,12 @@ public sealed class TrafficService
 
     public TrafficRates CurrentRates { get; private set; } = new(0, 0, 0, 0);
 
-    /// <summary>Flushed buckets, oldest first, at most <see cref="MaxBuckets"/>.</summary>
-    public IReadOnlyList<BucketPoint> Buckets => _buckets.ToArray();
+    /// <summary>Flushed buckets for <paramref name="tab"/>, oldest first, at most
+    /// <see cref="MaxBuckets"/>. Tabs accumulate and flush independently.</summary>
+    public IReadOnlyList<BucketPoint> GetBuckets(TrafficTab tab) => _bucketStates[tab].Buckets.ToArray();
+
+    /// <summary>Flushed Internet buckets (legacy alias for <see cref="GetBuckets(TrafficTab.Internet)"/>).</summary>
+    public IReadOnlyList<BucketPoint> Buckets => GetBuckets(TrafficTab.Internet);
 
     /// <summary>Bytes since app start or last <see cref="ResetSession"/>, per tab.</summary>
     public SessionTotals SessionTotals => new(
@@ -102,8 +107,9 @@ public sealed class TrafficService
     /// <summary>Raised once per poll, before any bucket flush.</summary>
     public event Action<TrafficRates>? RatesUpdated;
 
-    /// <summary>Raised only when a 4-second bucket flushes (graph redraw trigger).</summary>
-    public event Action<IReadOnlyList<BucketPoint>>? BucketFlushed;
+    /// <summary>Raised only when a 4-second bucket flushes (graph redraw trigger),
+    /// once per tab, Internet first.</summary>
+    public event Action<TrafficTab, IReadOnlyList<BucketPoint>>? BucketFlushed;
 
     public void PollOnce() => Ingest(_source.TakeSnapshot(), _clock());
 
@@ -164,10 +170,11 @@ public sealed class TrafficService
             var downRate = downDelta / dt;
             var upRate = upDelta / dt;
             hadRate = true;
-            _history?.Record(TabClassifier.Classify(snapshot, LanAdapterIdOverride), prev.AtUtc, nowUtc, downDelta, upDelta);
             var isInternet = _internetAdapterId is not null
                 ? snapshot.Id.Equals(_internetAdapterId, StringComparison.OrdinalIgnoreCase)
                 : TabClassifier.Classify(snapshot, LanAdapterIdOverride) == TrafficTab.Internet;
+            var tab = isInternet ? TrafficTab.Internet : TrafficTab.Lan;
+            _history?.Record(tab, prev.AtUtc, nowUtc, downDelta, upDelta);
             if (isInternet)
             {
                 internetDown += downRate; internetUp += upRate;
@@ -185,36 +192,48 @@ public sealed class TrafficService
         CurrentRates = new TrafficRates(internetDown, internetUp, lanDown, lanUp);
         RatesUpdated?.Invoke(CurrentRates);
 
-        // Bucket Internet rates (main graph is Internet-only for this issue;
-        // LAN bucketing rides the same flush seam in a later ticket).
-        // Only bucket when at least one adapter produced a rate this poll.
+        // Bucket both tabs on the same 4-second schedule (idle tab flushes zeros),
+        // so each tab's graph timeline stays aligned and never borrows the other's
+        // traffic. Only bucket when at least one adapter produced a rate this poll.
         if (hadRate)
         {
             _bucketStartUtc ??= nowUtc;
-            _bucketDownSum += internetDown;
-            _bucketUpSum += internetUp;
-            _bucketSampleCount++;
+            _bucketStates[TrafficTab.Internet].Add(internetDown, internetUp);
+            _bucketStates[TrafficTab.Lan].Add(lanDown, lanUp);
 
-            if (_bucketSampleCount >= BucketSeconds ||
+            if (_bucketStates[TrafficTab.Internet].SampleCount >= BucketSeconds ||
                 (nowUtc - _bucketStartUtc.Value).TotalSeconds >= BucketSeconds)
             {
-                FlushBucket();
+                FlushBuckets();
             }
         }
     }
 
-    private void FlushBucket()
+    private void FlushBuckets()
     {
-        if (_bucketSampleCount == 0) return;
-        _buckets.Enqueue(new BucketPoint(
-            _bucketStartUtc ?? DateTimeOffset.UtcNow,
-            _bucketDownSum / _bucketSampleCount,
-            _bucketUpSum / _bucketSampleCount));
-        while (_buckets.Count > MaxBuckets) _buckets.Dequeue();
-        _bucketDownSum = 0;
-        _bucketUpSum = 0;
-        _bucketSampleCount = 0;
+        var start = _bucketStartUtc ?? DateTimeOffset.UtcNow;
+        foreach (var tab in new[] { TrafficTab.Internet, TrafficTab.Lan })
+        {
+            var state = _bucketStates[tab];
+            if (state.SampleCount == 0) continue;
+            state.Buckets.Enqueue(new BucketPoint(start, state.AverageDown, state.AverageUp));
+            while (state.Buckets.Count > MaxBuckets) state.Buckets.Dequeue();
+            state.Reset();
+            BucketFlushed?.Invoke(tab, state.Buckets.ToArray());
+        }
         _bucketStartUtc = null;
-        BucketFlushed?.Invoke(_buckets.ToArray());
+    }
+
+    /// <summary>Per-tab pending 4-second bucket: summed rates since last flush.</summary>
+    private sealed class BucketState
+    {
+        public Queue<BucketPoint> Buckets { get; } = new();
+        public int SampleCount { get; private set; }
+        public double AverageDown => SampleCount == 0 ? 0 : _downSum / SampleCount;
+        public double AverageUp => SampleCount == 0 ? 0 : _upSum / SampleCount;
+        private double _downSum, _upSum;
+
+        public void Add(double down, double up) { _downSum += down; _upSum += up; SampleCount++; }
+        public void Reset() { _downSum = 0; _upSum = 0; SampleCount = 0; }
     }
 }

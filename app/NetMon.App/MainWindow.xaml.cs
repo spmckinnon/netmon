@@ -57,16 +57,24 @@ public partial class MainWindow : Window
         _trayIcon.DoubleClick += (_, _) => ShowFromTray();
 
         // Numbers tick every second; the graph redraws only on bucket flush.
+        // Each tab shows only its own rates/session/buckets; the tray stays
+        // Internet-only. Both panes are kept current, so switching is instant.
         _service.RatesUpdated += rates => Dispatcher.Invoke(() =>
         {
-            DownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
-            UploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
+            InternetDownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
+            InternetUploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
+            LanDownloadText.Text = RateFormatter.Format(rates.LanDownloadBytesPerSecond);
+            LanUploadText.Text = RateFormatter.Format(rates.LanUploadBytesPerSecond);
             _trayIcon.Text = $"NetMon - down {RateFormatter.Format(rates.InternetDownloadBytesPerSecond)}, up {RateFormatter.Format(rates.InternetUploadBytesPerSecond)}";
             UpdateSessionDisplay(_service.SessionTotals);
-            StatusText.Text = "Polling every 1s (Internet only; graph updates every 4s).";
+            StatusText.Text = "Polling every 1s (graph updates every 4s).";
         });
         _service.SessionReset += totals => Dispatcher.Invoke(() => UpdateSessionDisplay(totals));
-        _service.BucketFlushed += buckets => Dispatcher.Invoke(() => Chart.Draw(buckets));
+        _service.BucketFlushed += (tab, buckets) => Dispatcher.Invoke(() =>
+        {
+            if (tab == TrafficTab.Internet) InternetChart.Draw(buckets);
+            else LanChart.Draw(buckets);
+        });
 
         HistoryButton.Click += (_, _) => new HistoryWindow(_history) { Owner = this }.Show();
 
@@ -76,15 +84,18 @@ public partial class MainWindow : Window
 
         Loaded += (_, _) =>
         {
-            if (_service.Buckets.Count > 0) Chart.Draw(_service.Buckets); // first layout has real size
+            // First layout has real size: draw both tabs' buckets.
+            if (_service.GetBuckets(TrafficTab.Internet).Count > 0) InternetChart.Draw(_service.GetBuckets(TrafficTab.Internet));
+            if (_service.GetBuckets(TrafficTab.Lan).Count > 0) LanChart.Draw(_service.GetBuckets(TrafficTab.Lan));
         };
     }
 
     private void UpdateSessionDisplay(SessionTotals totals)
     {
-        // Main window is Internet-only for now; LAN totals live in the service for later tabs.
-        SessionDownloadText.Text = RateFormatter.FormatBytes(totals.InternetDownloadBytes);
-        SessionUploadText.Text = RateFormatter.FormatBytes(totals.InternetUploadBytes);
+        InternetSessionDownloadText.Text = RateFormatter.FormatBytes(totals.InternetDownloadBytes);
+        InternetSessionUploadText.Text = RateFormatter.FormatBytes(totals.InternetUploadBytes);
+        LanSessionDownloadText.Text = RateFormatter.FormatBytes(totals.LanDownloadBytes);
+        LanSessionUploadText.Text = RateFormatter.FormatBytes(totals.LanUploadBytes);
     }
 
     private void ResetSession_Click(object sender, RoutedEventArgs e) => _service.ResetSession();

@@ -1,13 +1,17 @@
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using ComboBox = System.Windows.Controls.ComboBox;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using Microsoft.Win32;
 using NetMon.Core;
 
 namespace NetMon.App;
 
-/// <summary>Hourly history for the Internet tab only (#3); the store is tab-aware,
-/// the LAN tab arrives in #5. Ranges aggregate UTC calendar day/week/month.</summary>
+/// <summary>Hourly history over the tab-aware store (#5): Internet and LAN tabs
+/// over the same buckets, never mixed. Ranges aggregate UTC calendar
+/// day/week/month; each tab keeps its own range choice.</summary>
 public partial class HistoryWindow : Window
 {
     private readonly HistoryStore _store;
@@ -16,43 +20,54 @@ public partial class HistoryWindow : Window
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         InitializeComponent();
-        RangeCombo.SelectionChanged += (_, _) => Refresh();
-        ExportButton.Click += (_, _) => Export();
-        Loaded += (_, _) => Refresh();
+        InternetRangeCombo.SelectionChanged += (_, _) => Refresh(TrafficTab.Internet);
+        LanRangeCombo.SelectionChanged += (_, _) => Refresh(TrafficTab.Lan);
+        InternetExportButton.Click += (_, _) => Export(TrafficTab.Internet);
+        LanExportButton.Click += (_, _) => Export(TrafficTab.Lan);
+        Loaded += (_, _) => { Refresh(TrafficTab.Internet); Refresh(TrafficTab.Lan); };
     }
 
-    private HistoryRange SelectedRange => RangeCombo.SelectedIndex switch
+    private static HistoryRange RangeFor(ComboBox combo) => combo.SelectedIndex switch
     {
         1 => HistoryRange.Week,
         2 => HistoryRange.Month,
         _ => HistoryRange.Day,
     };
 
-    private void Refresh()
+    private (ComboBox Combo, DataGrid Grid, TextBlock Totals, TextBlock Status) PaneFor(TrafficTab tab) => tab switch
     {
-        var range = SelectedRange;
+        TrafficTab.Lan => (LanRangeCombo, LanHoursGrid, LanTotalsText, LanStatusText),
+        _ => (InternetRangeCombo, InternetHoursGrid, InternetTotalsText, InternetStatusText),
+    };
+
+    private void Refresh(TrafficTab tab)
+    {
+        var (combo, grid, totals, status) = PaneFor(tab);
+        var range = RangeFor(combo);
         var now = DateTimeOffset.UtcNow;
-        var summary = _store.Aggregate(TrafficTab.Internet, range, now);
+        var summary = _store.Aggregate(tab, range, now);
         var (start, end) = HistoryPeriods.For(range, now);
-        var hours = _store.GetRange(TrafficTab.Internet, start, end);
-        HoursGrid.ItemsSource = hours.Select(h => new HourRow(h)).ToArray();
-        TotalsText.Text =
+        var hours = _store.GetRange(tab, start, end);
+        grid.ItemsSource = hours.Select(h => new HourRow(h)).ToArray();
+        totals.Text =
             $"{summary.PeriodStartUtc:yyyy-MM-dd} → {summary.PeriodEndUtcExclusive:yyyy-MM-dd}  " +
             $"Download: {RateFormatter.FormatBytes(summary.DownBytes)}  " +
             $"Upload: {RateFormatter.FormatBytes(summary.UpBytes)}  ({summary.HourCount} hours recorded)";
-        StatusText.Text = hours.Count == 0 ? "No traffic recorded in this period yet." : "";
+        status.Text = hours.Count == 0 ? "No traffic recorded in this period yet." : "";
     }
 
-    private void Export()
+    private void Export(TrafficTab tab)
     {
+        var (combo, _, _, status) = PaneFor(tab);
+        var range = RangeFor(combo);
         var dialog = new SaveFileDialog
         {
             Filter = "CSV files (*.csv)|*.csv",
-            FileName = $"netmon-internet-{SelectedRange.ToString().ToLowerInvariant()}.csv",
+            FileName = $"netmon-{tab.ToString().ToLowerInvariant()}-{range.ToString().ToLowerInvariant()}.csv",
         };
         if (dialog.ShowDialog(this) != true) return;
-        File.WriteAllText(dialog.FileName, _store.ExportCsv(TrafficTab.Internet, SelectedRange, DateTimeOffset.UtcNow));
-        StatusText.Text = $"Exported: {dialog.FileName}";
+        File.WriteAllText(dialog.FileName, _store.ExportCsv(tab, range, DateTimeOffset.UtcNow));
+        status.Text = $"Exported: {dialog.FileName}";
     }
 
     private sealed record HourRow(HistoryHour Hour)

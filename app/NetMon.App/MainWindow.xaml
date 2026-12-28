@@ -8,36 +8,69 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="NetMon — Internet (live)" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+        <TextBlock Text="NetMon — live" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Text="Download: " Foreground="#4CAF50"/>
-            <TextBlock x:Name="DownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-            <TextBlock Text="Upload: " Foreground="#FF9800"/>
-            <TextBlock x:Name="UploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
-            <Button x:Name="HistoryButton" Content="History…" Padding="10,4" VerticalAlignment="Center"/>
-            <Button Content="Settings…" Padding="12,4" Click="Settings_Click"/>
+            <Button x:Name="HistoryButton" Content="History…" Padding="10,4"/>
+            <Button Content="Settings…" Padding="12,4" Margin="8,0,0,0" Click="Settings_Click"/>
+            <Button Content="Reset session" Padding="10,4" Margin="8,0,0,0" Click="ResetSession_Click"/>
         </StackPanel>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Text="Session download: " Foreground="#AAAAAA"/>
-            <TextBlock x:Name="SessionDownloadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-            <TextBlock Text="Session upload: " Foreground="#AAAAAA"/>
-            <TextBlock x:Name="SessionUploadText" Text="0 B" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
-            <Button Content="Reset session" Click="ResetSession_Click" Padding="8,2"/>
-        </StackPanel>
+        <TabControl Grid.Row="2" x:Name="LiveTabs">
+            <TabItem Header="Internet">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBlock Text="Download: " Foreground="#4CAF50"/>
+                        <TextBlock x:Name="InternetDownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                        <TextBlock Text="Upload: " Foreground="#FF9800"/>
+                        <TextBlock x:Name="InternetUploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBlock Text="Session download: " Foreground="#AAAAAA"/>
+                        <TextBlock x:Name="InternetSessionDownloadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                        <TextBlock Text="Session upload: " Foreground="#AAAAAA"/>
+                        <TextBlock x:Name="InternetSessionUploadText" Text="0 B" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                    </StackPanel>
+                    <local:LiveChart x:Name="InternetChart" Grid.Row="2" Margin="0,0,0,8"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="LAN">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBlock Text="Download: " Foreground="#4CAF50"/>
+                        <TextBlock x:Name="LanDownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                        <TextBlock Text="Upload: " Foreground="#FF9800"/>
+                        <TextBlock x:Name="LanUploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBlock Text="Session download: " Foreground="#AAAAAA"/>
+                        <TextBlock x:Name="LanSessionDownloadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                        <TextBlock Text="Session upload: " Foreground="#AAAAAA"/>
+                        <TextBlock x:Name="LanSessionUploadText" Text="0 B" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                    </StackPanel>
+                    <local:LiveChart x:Name="LanChart" Grid.Row="2" Margin="0,0,0,8"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
 
-        <local:LiveChart x:Name="Chart" Grid.Row="3" Margin="0,0,0,8"/>
+        <TextBlock Grid.Row="3" x:Name="StatusText" Text="Starting…" Foreground="{DynamicResource NetMon.MutedForeground}" FontSize="12" Margin="0,8,0,0"/>
 
-        <TextBlock Grid.Row="4" x:Name="StatusText" Text="Starting…" Foreground="{DynamicResource NetMon.MutedForeground}" FontSize="12" Margin="0,0,0,8"/>
-
-        <Border Grid.Row="5" BorderBrush="{DynamicResource NetMon.MutedForeground}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+        <Border Grid.Row="4" BorderBrush="{DynamicResource NetMon.MutedForeground}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
             <StackPanel>
                 <TextBlock Text="Settings" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <CheckBox x:Name="StartWithWindowsCheck" Checked="StartWithWindowsCheck_Changed" Unchecked="StartWithWindowsCheck_Changed">Start with Windows</CheckBox>

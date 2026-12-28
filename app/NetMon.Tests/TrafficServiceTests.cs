@@ -86,7 +86,7 @@ public sealed class TrafficServiceTests
     {
         var svc = new TrafficService(new FakeSource());
         var flushes = new List<IReadOnlyList<BucketPoint>>();
-        svc.BucketFlushed += b => flushes.Add(b);
+        svc.BucketFlushed += (tab, b) => { if (tab == TrafficTab.Internet) flushes.Add(b); };
 
         // Baseline, then 4 polls with download deltas 100, 300, 100, 300 -> avg 200.
         svc.Ingest(new[] { Internet(0, 0) }, T0);
