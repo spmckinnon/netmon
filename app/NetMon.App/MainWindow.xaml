@@ -18,7 +18,8 @@
             <TextBlock Text="Download: " Foreground="#4CAF50"/>
             <TextBlock x:Name="DownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
             <TextBlock Text="Upload: " Foreground="#FF9800"/>
-            <TextBlock x:Name="UploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold"/>
+            <TextBlock x:Name="UploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
+            <Button x:Name="HistoryButton" Content="History…" Padding="10,4" VerticalAlignment="Center"/>
         </StackPanel>
 
         <local:LiveChart x:Name="Chart" Grid.Row="2" Margin="0,0,0,8"/>
