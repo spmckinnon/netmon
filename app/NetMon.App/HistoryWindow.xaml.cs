@@ -60,7 +60,7 @@ public partial class HistoryWindow : Window
     {
         var (combo, _, _, status) = PaneFor(tab);
         var range = RangeFor(combo);
-        var dialog = new SaveFileDialog
+        var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Filter = "CSV files (*.csv)|*.csv",
             FileName = $"netmon-{tab.ToString().ToLowerInvariant()}-{range.ToString().ToLowerInvariant()}.csv",

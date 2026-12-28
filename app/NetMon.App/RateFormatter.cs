@@ -5,8 +5,6 @@ internal static class RateFormatter
 {
     public static string Format(double bytesPerSecond) => FormatUnits(bytesPerSecond, suffix: "/s");
 
-    public static string FormatBytes(long bytes) => FormatUnits(bytes, suffix: "");
-
     private static string FormatUnits(double value, string suffix)
     {
         if (value <= 0) return $"0 B{suffix}";
@@ -19,4 +17,6 @@ internal static class RateFormatter
         }
         return unit == 0 ? $"{value:0} {units[unit]}{suffix}" : $"{value:0.0} {units[unit]}{suffix}";
     }
+    /// <summary>Human-readable byte totals, e.g. 1536 B, 1.5 KiB.</summary>
+    public static string FormatBytes(long bytes) => FormatUnits(bytes, suffix: "");
 }
