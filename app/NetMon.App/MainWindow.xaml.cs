@@ -143,7 +143,6 @@ public partial class MainWindow : Window
         };
     }
 
-<<<<<<< HEAD
     private void OnColoursChanged(GraphColours colours)
     {
         if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => OnColoursChanged(colours)); return; }
