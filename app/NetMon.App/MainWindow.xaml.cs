@@ -3,7 +3,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Media;
-using System.Windows.Threading;
 using NetMon.Core;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
@@ -16,13 +15,11 @@ public partial class MainWindow : Window
     private readonly HistoryStore _history;
     private readonly NetworkInterfaceProvider _provider = new();
     private readonly TrafficService _service;
-    private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly SettingsStore _store;
     private readonly IStartupEntry _startupEntry = new WindowsStartupEntry();
     private readonly NotifyIcon _trayIcon;
     private TrayPopupWindow? _trayPopup;
     private DateTime _lastTrayClickUtc = DateTime.MinValue;
-    private readonly HoverCardWindow _hoverCard = new();
     private AppSettings _settings;
     private bool _exiting;
     private bool _settingsLoaded;
@@ -48,7 +45,6 @@ public partial class MainWindow : Window
 
         InternetChart.Colours = _store.Current.Colours;
         LanChart.Colours = _store.Current.Colours;
-        _hoverCard.Colours = _store.Current.Colours;
         ApplyRateColours(_store.Current.Colours);
         SyncSettingsControls();
         _store.ColoursChanged += OnColoursChanged;
@@ -74,19 +70,6 @@ public partial class MainWindow : Window
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => ShowFromTray();
         _trayIcon.Click += (_, _) => HandleTrayClick();
-        // #11 hover card: NotifyIcon has no MouseHover/MouseLeave, so MouseMove
-        // opens it and _hoverTimer (cursor vs TrayNotifyWnd) closes it on
-        // mouse-out. No Click here, so hovering never opens the #7 5-min popup.
-        _trayIcon.MouseMove += (_, _) => Dispatcher.Invoke(() =>
-        {
-            ShowHoverCard();
-            if (!_hoverTimer.IsEnabled) _hoverTimer.Start();
-        });
-        _hoverTimer.Tick += (_, _) =>
-        {
-            if (!TrayAnchor.ContainsCursor()) { _hoverCard.HideCard(); _hoverTimer.Stop(); }
-        };
-
         // Numbers tick every second; the graph redraws only on bucket flush.
         // Each tab shows only its own rates/session/buckets; the tray stays
         // Internet-only. Both panes are kept current, so switching is instant.
@@ -94,8 +77,6 @@ public partial class MainWindow : Window
         {
             _lastInternetDownload = rates.InternetDownloadBytesPerSecond;
             _lastInternetUpload = rates.InternetUploadBytesPerSecond;
-            if (_hoverCard.IsVisible)
-                _hoverCard.UpdateRates(_lastInternetDownload, _lastInternetUpload);
             InternetDownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
             InternetUploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
             LanDownloadText.Text = RateFormatter.Format(rates.LanDownloadBytesPerSecond);
@@ -134,7 +115,6 @@ public partial class MainWindow : Window
         if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => OnColoursChanged(colours)); return; }
         InternetChart.Colours = colours;
         LanChart.Colours = colours;
-        _hoverCard.Colours = colours;
         ApplyRateColours(colours);
         UpdateTrayIcon(_lastInternetDownload, _lastInternetUpload);
     }
@@ -167,12 +147,6 @@ public partial class MainWindow : Window
                                   LanDownloadLabel, LanDownloadText, LanSessionDownloadText }) tb.Foreground = down;
         foreach (var tb in new[] { InternetUploadLabel, InternetUploadText, InternetSessionUploadText,
                                   LanUploadLabel, LanUploadText, LanSessionUploadText }) tb.Foreground = up;
-    }
-
-    private void ShowHoverCard()
-    {
-        _hoverCard.UpdateRates(_lastInternetDownload, _lastInternetUpload);
-        _hoverCard.ShowNearTray();
     }
 
     private void UpdateTrayIcon(double downloadBytesPerSecond, double uploadBytesPerSecond)
@@ -288,9 +262,6 @@ public partial class MainWindow : Window
         _store.ColoursChanged -= OnColoursChanged;
         _store.ThemeChanged -= OnThemeChanged;
         _service.Stop();
-        _hoverTimer.Stop();
-        _hoverCard.HideCard();
-        _hoverCard.Close();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _history.Dispose();
