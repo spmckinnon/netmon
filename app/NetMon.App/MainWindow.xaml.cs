@@ -1,33 +1,40 @@
-﻿using System.Windows;
-using System.Windows.Threading;
+﻿using System.IO;
+using System.Windows;
 using NetMon.Core;
 
 namespace NetMon.App;
 
 public partial class MainWindow : Window
 {
-    private readonly TrafficService _service = new(new NetworkInterfaceProvider());
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly HistoryStore _history;
+    private readonly TrafficService _service;
 
     public MainWindow()
     {
         InitializeComponent();
 
+        // Hourly history lives in the service loop, not the window: polling runs on a
+        // background thread, so buckets accrue while this window is hidden/minimized.
+        _history = new HistoryStore(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NetMon", "history.db"));
+        _service = new TrafficService(new NetworkInterfaceProvider(), history: _history);
+
         // Numbers tick every second; the graph redraws only on bucket flush.
-        _service.RatesUpdated += rates =>
+        // Service events fire on the poll thread, so marshal to the UI thread.
+        _service.RatesUpdated += rates => Dispatcher.Invoke(() =>
         {
             DownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
             UploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
             UpdateSessionDisplay(_service.SessionTotals);
             StatusText.Text = "Polling every 1s (Internet only; graph updates every 4s).";
-        };
-        _service.SessionReset += UpdateSessionDisplay;
-        _service.BucketFlushed += buckets => Chart.Draw(buckets);
+        });
+        _service.SessionReset += totals => Dispatcher.Invoke(() => UpdateSessionDisplay(totals));
+        _service.BucketFlushed += buckets => Dispatcher.Invoke(() => Chart.Draw(buckets));
 
-        // Poll on the UI thread so event handlers run on it; no background thread needed.
-        _timer.Tick += (_, _) => _service.PollOnce();
-        _timer.Start();
-        _service.PollOnce(); // establish baseline immediately
+        HistoryButton.Click += (_, _) => new HistoryWindow(_history) { Owner = this }.Show();
+
+        _service.Start();
         Loaded += (_, _) =>
         {
             if (_service.Buckets.Count > 0) Chart.Draw(_service.Buckets); // first layout has real size
@@ -45,7 +52,8 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _timer.Stop();
+        _service.Stop();
+        _history.Dispose();
         base.OnClosed(e);
     }
 }

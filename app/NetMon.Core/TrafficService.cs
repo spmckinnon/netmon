@@ -38,6 +38,7 @@ public sealed class TrafficService
 
     private readonly ICounterSource _source;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly IHistorySink? _history;
     private readonly Dictionary<string, (AdapterSnapshot Snapshot, DateTimeOffset AtUtc)> _previous = new();
 
     private readonly Queue<BucketPoint> _buckets = new();
@@ -50,10 +51,11 @@ public sealed class TrafficService
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
 
-    public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null)
+    public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null, IHistorySink? history = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        _history = history;
     }
 
     public TrafficRates CurrentRates { get; private set; } = new(0, 0, 0, 0);
@@ -141,6 +143,9 @@ public sealed class TrafficService
             var downRate = downDelta / dt;
             var upRate = upDelta / dt;
             hadRate = true;
+            // Hourly history: raw byte deltas over [prev, now], both tabs. Written in the
+            // service loop (Start/PollOnce), so it accrues while no window renders it.
+            _history?.Record(TabClassifier.Classify(snapshot), prev.AtUtc, nowUtc, downDelta, upDelta);
             if (TabClassifier.Classify(snapshot) == TrafficTab.Internet)
             {
                 internetDown += downRate; internetUp += upRate;
