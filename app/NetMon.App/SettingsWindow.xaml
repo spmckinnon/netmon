@@ -57,6 +57,14 @@
                     <ComboBoxItem Content="10"/>
                 </ComboBox>
             </StackPanel>
+            <CheckBox x:Name="OverlayCheck" Margin="0,12,0,0" Checked="OverlayCheck_Changed" Unchecked="OverlayCheck_Changed">Show floating overlay (always on top, Internet only)</CheckBox>
+            <StackPanel Margin="0,8,0,0">
+                <TextBlock Text="Overlay transparency" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Slider x:Name="OverlayOpacitySlider" Width="260" Minimum="15" Maximum="100" Value="85" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OverlayOpacitySlider_ValueChanged"/>
+                    <TextBlock x:Name="OverlayOpacityText" Text="85%" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </StackPanel>
+            </StackPanel>
             <ListView x:Name="AdapterList" Margin="0,12,0,0" Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}" MaxHeight="220">
                 <ListView.View>
                     <GridView>

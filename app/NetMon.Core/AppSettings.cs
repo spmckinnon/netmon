@@ -10,8 +10,24 @@ public sealed record AppSettings(
     bool StartWithWindows = true,
     bool HideToTrayOnClose = true,
     string? SelectedAdapterId = null,
-    string? LanAdapterId = null)
+    string? LanAdapterId = null,
+    /// <summary>Floating always-on-top dual-bar overlay. Default on; toggle in Settings.</summary>
+    bool OverlayEnabled = true,
+    /// <summary>Saved overlay placement (drag/resize); null = default top-right.</summary>
+    OverlayBounds? OverlayBounds = null)
 {
+    /// <summary>Overlay transparency as a Window.Opacity factor (default
+    /// 0.85). Clamped to 0.15..1.0 on assignment, including JSON
+    /// deserialization.</summary>
+    private double _overlayOpacity = 0.85;
+
+    public double OverlayOpacity
+    {
+        get => _overlayOpacity;
+        init => _overlayOpacity = ClampOverlayOpacity(value);
+    }
+
+    public static double ClampOverlayOpacity(double value) => Math.Clamp(value, 0.15, 1.0);
     /// <summary>Graph colours for every chart/bar. Defaults to the previous
     /// hardcoded download/upload colours.</summary>
     public GraphColours Colours { get; init; } = GraphColours.Defaults;

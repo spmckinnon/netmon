@@ -94,6 +94,54 @@ public sealed class SettingsStore
 
     public event Action<string?>? Changed;
 
+    /// <summary>Floating overlay on/off. Setting it persists immediately and
+    /// raises <see cref="OverlayChanged"/> on a real change.</summary>
+    public bool OverlayEnabled
+    {
+        get => Current.OverlayEnabled;
+        set
+        {
+            if (Current.OverlayEnabled == value) return;
+            Current = Current with { OverlayEnabled = value };
+            Save(Current);
+            OverlayChanged?.Invoke(value);
+        }
+    }
+
+    public event Action<bool>? OverlayChanged;
+
+    /// <summary>Overlay opacity factor (0.15..1.0, default 0.85). Setting it
+    /// persists immediately and raises <see cref="OverlayOpacityChanged"/>
+    /// on a real change.</summary>
+    public double OverlayOpacity
+    {
+        get => Current.OverlayOpacity;
+        set
+        {
+            var clamped = AppSettings.ClampOverlayOpacity(value);
+            if (Current.OverlayOpacity == clamped) return;
+            Current = Current with { OverlayOpacity = clamped };
+            Save(Current);
+            OverlayOpacityChanged?.Invoke(clamped);
+        }
+    }
+
+    public event Action<double>? OverlayOpacityChanged;
+
+    /// <summary>Saved overlay placement. Setting it persists immediately
+    /// (written debounced by the overlay, and on close); no event needed —
+    /// the overlay reads it once at construction.</summary>
+    public OverlayBounds? OverlayBounds
+    {
+        get => Current.OverlayBounds;
+        set
+        {
+            if (Current.OverlayBounds == value) return;
+            Current = Current with { OverlayBounds = value };
+            Save(Current);
+        }
+    }
+
     public static string DefaultFilePath() =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

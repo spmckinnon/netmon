@@ -37,13 +37,16 @@ public partial class SettingsWindow : Window
         PresetCombo.ItemsSource = GraphColours.Presets;
         DownloadPalette.ItemsSource = Palette;
         UploadPalette.ItemsSource = Palette;
+        OverlayCheck.IsChecked = _store.OverlayEnabled;
+        SyncOverlayOpacity(_store.OverlayOpacity);
+        _store.OverlayOpacityChanged += SyncOverlayOpacity;
         _store.ColoursChanged += SyncColours;
         _store.ThemeChanged += SyncTheme;
         SyncTheme(_store.Theme);
         SyncColours(_store.Colours);
         SyncPollInterval(_store.PollIntervalSeconds);
         RefreshAdapters();
-        Closed += (_, _) => { _store.ColoursChanged -= SyncColours; _store.ThemeChanged -= SyncTheme; };
+        Closed += (_, _) => { _store.ColoursChanged -= SyncColours; _store.ThemeChanged -= SyncTheme; _store.OverlayOpacityChanged -= SyncOverlayOpacity; };
     }
 
     private void SyncTheme(ThemeMode theme)
@@ -155,6 +158,28 @@ public partial class SettingsWindow : Window
         if (LanAdapterCombo.SelectedItem is not LanChoice choice) return;
         _store.LanAdapterId = choice.Id; // persists; TrafficService reads it live
         AdapterList.ItemsSource = BuildAdapterRows();
+    }
+
+    private void OverlayCheck_Changed(object sender, RoutedEventArgs e)
+        => _store.OverlayEnabled = OverlayCheck.IsChecked == true; // persists; MainWindow reacts via OverlayChanged
+
+    private void SyncOverlayOpacity(double opacity)
+    {
+        _syncing = true;
+        try
+        {
+            OverlayOpacitySlider.Value = opacity * 100;
+            OverlayOpacityText.Text = $"{(int)Math.Round(opacity * 100)}%";
+        }
+        finally { _syncing = false; }
+    }
+
+    private void OverlayOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_syncing || !IsLoaded) return;
+        var opacity = AppSettings.ClampOverlayOpacity(OverlayOpacitySlider.Value / 100.0);
+        OverlayOpacityText.Text = $"{(int)Math.Round(opacity * 100)}%";
+        _store.OverlayOpacity = opacity; // persists; overlay reacts via OverlayOpacityChanged
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

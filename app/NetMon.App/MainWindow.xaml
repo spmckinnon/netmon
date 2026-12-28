@@ -74,6 +74,7 @@
             <StackPanel>
                 <TextBlock Text="Settings" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <CheckBox x:Name="StartWithWindowsCheck" Checked="StartWithWindowsCheck_Changed" Unchecked="StartWithWindowsCheck_Changed">Start with Windows</CheckBox>
+                <CheckBox x:Name="OverlayCheck" Checked="OverlayCheck_Changed" Unchecked="OverlayCheck_Changed">Show floating overlay (always on top)</CheckBox>
                 <CheckBox x:Name="HideToTrayCheck" Checked="HideToTrayCheck_Changed" Unchecked="HideToTrayCheck_Changed">Hide to tray when I close the window</CheckBox>
                 <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                     <TextBlock Text="Theme:" Margin="0,0,8,0"/>
