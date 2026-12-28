@@ -24,7 +24,7 @@ public static class AppTheme
         var (bg, fg, chartBg, muted, surface, border) = theme switch
         {
             ThemeMode.Light => ("#F5F5F5", "#1E1E1E", "#FFFFFF", "#666666", "#FFFFFF", "#CCCCCC"),
-            _ => ("#1E1E1E", "#F0F0F0", "#121212", "#AAAAAA", "#2A2A2A", "#444444"),
+            _ => ("#1E1E1E", "#FFFFFF", "#121212", "#D2D2D2", "#2A2A2A", "#444444"),
         };
         resources[WindowBackgroundKey] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(bg));
         resources[ForegroundKey] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(fg));

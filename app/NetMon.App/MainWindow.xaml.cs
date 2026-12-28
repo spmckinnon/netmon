@@ -225,7 +225,7 @@ public partial class MainWindow : Window
         _trayPopup.UpdateRates(_service.CurrentRates);
     }
 
-    private void CloseTrayPopup() => _trayPopup?.Close();
+    private void CloseTrayPopup() { if (_trayPopup is { IsVisible: true }) _trayPopup.Close(); }
 
     private void UpdateSessionDisplay(SessionTotals totals)
     {

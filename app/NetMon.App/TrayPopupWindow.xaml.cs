@@ -13,11 +13,16 @@ namespace NetMon.App;
 /// </summary>
 public partial class TrayPopupWindow : Window
 {
+    private bool _closing;
+
     public TrayPopupWindow()
     {
         InitializeComponent();
         TrayChart.MaxPoints = TrafficService.MaxTrayBuckets;
-        Deactivated += (_, _) => Close();
+        // Deactivated fires again while the window is already closing (e.g. the
+        // second click of a double-click) — Close() twice throws
+        // InvalidOperationException, so only close once.
+        Deactivated += (_, _) => { if (!_closing) { _closing = true; Close(); } };
     }
 
     /// <summary>Apply Settings colours to the chart and legend, then redraw.</summary>
