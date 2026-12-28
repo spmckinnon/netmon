@@ -1,0 +1,53 @@
+using System.Text.Json;
+
+namespace NetMon.Core;
+
+/// <summary>
+/// JSON settings in <c>%LocalAppData%/NetMon/settings.json</c> by default.
+/// Missing or corrupt file loads as <see cref="AppSettings.Defaults"/> (never throws).
+/// </summary>
+public sealed class SettingsStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+    };
+
+    public SettingsStore(string filePath)
+    {
+        FilePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
+    }
+
+    public string FilePath { get; }
+
+    public static string DefaultFilePath() =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NetMon", "settings.json");
+
+    public AppSettings Load()
+    {
+        try
+        {
+            var json = File.ReadAllText(FilePath);
+            return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)
+                   ?? AppSettings.Defaults;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return AppSettings.Defaults;
+        }
+    }
+
+    public void Save(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var dir = Path.GetDirectoryName(FilePath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        // Write to a temp file then move, so a crash mid-write can't corrupt settings.
+        var tmp = FilePath + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(settings, JsonOptions));
+        File.Move(tmp, FilePath, overwrite: true);
+    }
+}

@@ -29,6 +29,7 @@ public sealed class TrafficService
 
     private readonly ICounterSource _source;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly string? _internetAdapterId;
     private readonly Dictionary<string, (AdapterSnapshot Snapshot, DateTimeOffset AtUtc)> _previous = new();
 
     private readonly Queue<BucketPoint> _buckets = new();
@@ -40,10 +41,15 @@ public sealed class TrafficService
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
 
-    public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null)
+    /// <param name="internetAdapterId">Explicit first-run pick: that adapter is
+    /// Internet and every other adapter is LAN, regardless of gateway. Null =
+    /// auto-detect by default gateway.</param>
+    public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null,
+        string? internetAdapterId = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        _internetAdapterId = internetAdapterId;
     }
 
     public TrafficRates CurrentRates { get; private set; } = new(0, 0, 0, 0);
@@ -116,7 +122,10 @@ public sealed class TrafficService
             var downRate = downDelta / dt;
             var upRate = upDelta / dt;
             hadRate = true;
-            if (TabClassifier.Classify(snapshot) == TrafficTab.Internet)
+            var isInternet = _internetAdapterId is not null
+                ? snapshot.Id.Equals(_internetAdapterId, StringComparison.OrdinalIgnoreCase)
+                : TabClassifier.Classify(snapshot) == TrafficTab.Internet;
+            if (isInternet)
             {
                 internetDown += downRate; internetUp += upRate;
             }

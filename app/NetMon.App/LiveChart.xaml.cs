@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using NetMon.Core;
+using Point = System.Windows.Point;
 
 namespace NetMon.App;
 

@@ -6,6 +6,22 @@ namespace NetMon.Core;
 /// No connection tables are polled (per spec: cheap idle polling).</summary>
 public sealed class NetworkInterfaceProvider : ICounterSource
 {
+    /// <summary>Up, non-loopback adapters for first-run / settings pickers.</summary>
+    public static IReadOnlyList<AdapterInfo> GetAdapters()
+    {
+        var adapters = new List<AdapterInfo>();
+        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (nic.OperationalStatus != OperationalStatus.Up) continue;
+            if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+            bool hasGateway;
+            try { hasGateway = nic.GetIPProperties().GatewayAddresses.Any(); }
+            catch { hasGateway = false; }
+            adapters.Add(new AdapterInfo(nic.Id, nic.Description, hasGateway));
+        }
+        return adapters;
+    }
+
     public IReadOnlyList<AdapterSnapshot> TakeSnapshot()
     {
         var snapshots = new List<AdapterSnapshot>();
