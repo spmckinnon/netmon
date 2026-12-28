@@ -11,24 +11,24 @@
                    Foreground="{DynamicResource NetMon.MutedForeground}" TextWrapping="Wrap" Margin="0,0,0,20"/>
 
         <TextBlock Text="Interface" FontWeight="SemiBold" Margin="0,0,0,6"/>
-        <RadioButton x:Name="AutoDetectRadio" IsChecked="True" Margin="0,0,0,6"
+        <RadioButton x:Name="AutoDetectRadio" IsChecked="True" Margin="0,0,0,6" Foreground="{DynamicResource NetMon.Foreground}"
                      Checked="AutoDetectRadio_Checked">
-            <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Auto-detect (recommended)"/> — <Run x:Name="RecommendedText" Text="use the adapter with a default gateway."/></TextBlock>
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource NetMon.Foreground}"><Run FontWeight="SemiBold" Text="Auto-detect (recommended)"/> — <Run x:Name="RecommendedText" Text="use the adapter with a default gateway."/></TextBlock>
         </RadioButton>
-        <RadioButton x:Name="ManualRadio" Margin="0,0,0,6" Checked="ManualRadio_Checked">
-            <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Pick an adapter instead:"/></TextBlock>
+        <RadioButton x:Name="ManualRadio" Margin="0,0,0,6" Foreground="{DynamicResource NetMon.Foreground}" Checked="ManualRadio_Checked">
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource NetMon.Foreground}"><Run FontWeight="SemiBold" Text="Pick an adapter instead:"/></TextBlock>
         </RadioButton>
         <StackPanel Margin="24,0,0,12">
             <ComboBox x:Name="AdapterCombo" Height="26" IsEnabled="False"/>
         </StackPanel>
 
         <TextBlock Text="Theme" FontWeight="SemiBold" Margin="0,12,0,6"/>
-        <RadioButton x:Name="DarkThemeRadio" IsChecked="True" Margin="0,0,0,6" Checked="ThemeRadio_Checked">Dark (default)</RadioButton>
-        <RadioButton x:Name="LightThemeRadio" Margin="0,0,0,12" Checked="ThemeRadio_Checked">Classic light</RadioButton>
+        <RadioButton x:Name="DarkThemeRadio" IsChecked="True" Margin="0,0,0,6" Foreground="{DynamicResource NetMon.Foreground}" Checked="ThemeRadio_Checked">Dark (default)</RadioButton>
+        <RadioButton x:Name="LightThemeRadio" Margin="0,0,0,12" Foreground="{DynamicResource NetMon.Foreground}" Checked="ThemeRadio_Checked">Classic light</RadioButton>
 
         <TextBlock Text="Startup" FontWeight="SemiBold" Margin="0,0,0,6"/>
-        <CheckBox x:Name="StartWithWindowsCheck" IsChecked="True" Margin="0,0,0,6">Start with Windows</CheckBox>
-        <CheckBox x:Name="HideToTrayCheck" IsChecked="True" Margin="0,0,0,20">Hide to tray when I close the window</CheckBox>
+        <CheckBox x:Name="StartWithWindowsCheck" IsChecked="True" Margin="0,0,0,6" Foreground="{DynamicResource NetMon.Foreground}">Start with Windows</CheckBox>
+        <CheckBox x:Name="HideToTrayCheck" IsChecked="True" Margin="0,0,0,20" Foreground="{DynamicResource NetMon.Foreground}">Hide to tray when I close the window</CheckBox>
 
         <Button x:Name="StartButton" Content="Start monitoring" Height="34" FontWeight="SemiBold"
                 HorizontalAlignment="Right" Padding="20,0" Click="StartButton_Click"/>
