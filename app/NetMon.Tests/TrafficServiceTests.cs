@@ -135,6 +135,66 @@ public sealed class TrafficServiceTests
     }
 
     [Fact]
+    public void SessionTotals_StartAtZero_AndBaselineAloneAddsNothing()
+    {
+        var svc = new TrafficService(new FakeSource());
+        Assert.Equal(new SessionTotals(0, 0, 0, 0), svc.SessionTotals);
+        svc.Ingest(new[] { Internet(1_000, 2_000) }, T0);
+        Assert.Equal(new SessionTotals(0, 0, 0, 0), svc.SessionTotals);
+    }
+
+    [Fact]
+    public void SessionTotals_AccumulateDeltas_PerTab()
+    {
+        var svc = new TrafficService(new FakeSource());
+        svc.Ingest(new[] { Internet(0, 0), Lan(0, 0) }, T0);
+        svc.Ingest(new[] { Internet(100, 1_000), Lan(200, 2_000) }, T0.AddSeconds(1));
+        svc.Ingest(new[] { Internet(300, 1_500), Lan(250, 2_100) }, T0.AddSeconds(2));
+        Assert.Equal(new SessionTotals(1_500, 300, 2_100, 250), svc.SessionTotals);
+    }
+
+    [Fact]
+    public void SessionTotals_CounterReset_CountsNewValueAlone()
+    {
+        var svc = new TrafficService(new FakeSource());
+        svc.Ingest(new[] { Internet(sent: 5_000, received: 9_000) }, T0);
+        svc.Ingest(new[] { Internet(sent: 300, received: 700) }, T0.AddSeconds(1));
+        Assert.Equal(new SessionTotals(700, 300, 0, 0), svc.SessionTotals);
+    }
+
+    [Fact]
+    public void ResetSession_ZeroesTotals_OnlyFromLastSeenCounters()
+    {
+        var svc = new TrafficService(new FakeSource());
+        svc.Ingest(new[] { Internet(0, 0) }, T0);
+        svc.Ingest(new[] { Internet(100, 1_000) }, T0.AddSeconds(1));
+        svc.ResetSession();
+        Assert.Equal(new SessionTotals(0, 0, 0, 0), svc.SessionTotals);
+        // Next delta measured from last seen (1000/100), not from zero.
+        svc.Ingest(new[] { Internet(150, 1_500) }, T0.AddSeconds(2));
+        Assert.Equal(new SessionTotals(500, 50, 0, 0), svc.SessionTotals);
+    }
+
+    [Fact]
+    public void ResetSession_DoesNotChangeCurrentRatesOrBuckets()
+    {
+        var svc = new TrafficService(new FakeSource());
+        svc.Ingest(new[] { Internet(0, 0) }, T0);
+        long received = 0;
+        for (var i = 1; i <= 4; i++)
+        {
+            received += 100;
+            svc.Ingest(new[] { Internet(0, received) }, T0.AddSeconds(i));
+        }
+        Assert.Single(svc.Buckets);
+        var ratesBefore = svc.CurrentRates;
+        svc.ResetSession();
+        Assert.Equal(ratesBefore, svc.CurrentRates);
+        Assert.Single(svc.Buckets);
+        Assert.Equal(new SessionTotals(0, 0, 0, 0), svc.SessionTotals);
+    }
+
+    [Fact]
     public void PollOnce_UsesInjectedSourceAndClock()
     {
         var source = new FakeSource();

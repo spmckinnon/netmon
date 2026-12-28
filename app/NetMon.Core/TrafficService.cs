@@ -7,6 +7,15 @@ public sealed record TrafficRates(
     double LanDownloadBytesPerSecond,
     double LanUploadBytesPerSecond);
 
+/// <summary>Session totals: bytes transferred since app start (or last manual
+/// reset), accumulated from counter deltas, summed per tab. Separate from
+/// history; reset touches these only.</summary>
+public sealed record SessionTotals(
+    long InternetDownloadBytes,
+    long InternetUploadBytes,
+    long LanDownloadBytes,
+    long LanUploadBytes);
+
 /// <summary>One flushed 4-second bucket: the average rate over its samples.
 /// The main graph keeps the last 30 buckets (120 seconds).</summary>
 public sealed record BucketPoint(
@@ -32,6 +41,7 @@ public sealed class TrafficService
     private readonly Dictionary<string, (AdapterSnapshot Snapshot, DateTimeOffset AtUtc)> _previous = new();
 
     private readonly Queue<BucketPoint> _buckets = new();
+    private long _sessionInternetDown, _sessionInternetUp, _sessionLanDown, _sessionLanUp;
     private double _bucketDownSum;
     private double _bucketUpSum;
     private int _bucketSampleCount;
@@ -50,6 +60,21 @@ public sealed class TrafficService
 
     /// <summary>Flushed buckets, oldest first, at most <see cref="MaxBuckets"/>.</summary>
     public IReadOnlyList<BucketPoint> Buckets => _buckets.ToArray();
+
+    /// <summary>Bytes since app start or last <see cref="ResetSession"/>, per tab.</summary>
+    public SessionTotals SessionTotals => new(
+        _sessionInternetDown, _sessionInternetUp, _sessionLanDown, _sessionLanUp);
+
+    /// <summary>Zeroes session totals only: rates, buckets, and last-seen
+    /// counters are untouched, so the next delta is measured from the last poll.</summary>
+    public void ResetSession()
+    {
+        _sessionInternetDown = _sessionInternetUp = _sessionLanDown = _sessionLanUp = 0;
+        SessionReset?.Invoke(SessionTotals);
+    }
+
+    /// <summary>Raised by <see cref="ResetSession"/> so the UI zeroes immediately.</summary>
+    public event Action<SessionTotals>? SessionReset;
 
     /// <summary>Raised once per poll, before any bucket flush.</summary>
     public event Action<TrafficRates>? RatesUpdated;
@@ -119,10 +144,12 @@ public sealed class TrafficService
             if (TabClassifier.Classify(snapshot) == TrafficTab.Internet)
             {
                 internetDown += downRate; internetUp += upRate;
+                _sessionInternetDown += downDelta; _sessionInternetUp += upDelta;
             }
             else
             {
                 lanDown += downRate; lanUp += upRate;
+                _sessionLanDown += downDelta; _sessionLanUp += upDelta;
             }
 
             _previous[snapshot.Id] = (snapshot, nowUtc);

@@ -18,8 +18,10 @@ public partial class MainWindow : Window
         {
             DownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
             UploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
+            UpdateSessionDisplay(_service.SessionTotals);
             StatusText.Text = "Polling every 1s (Internet only; graph updates every 4s).";
         };
+        _service.SessionReset += UpdateSessionDisplay;
         _service.BucketFlushed += buckets => Chart.Draw(buckets);
 
         // Poll on the UI thread so event handlers run on it; no background thread needed.
@@ -31,6 +33,15 @@ public partial class MainWindow : Window
             if (_service.Buckets.Count > 0) Chart.Draw(_service.Buckets); // first layout has real size
         };
     }
+
+    private void UpdateSessionDisplay(SessionTotals totals)
+    {
+        // Main window is Internet-only (as #1); LAN totals live in the service for later tabs.
+        SessionDownloadText.Text = RateFormatter.FormatBytes(totals.InternetDownloadBytes);
+        SessionUploadText.Text = RateFormatter.FormatBytes(totals.InternetUploadBytes);
+    }
+
+    private void ResetSession_Click(object sender, RoutedEventArgs e) => _service.ResetSession();
 
     protected override void OnClosed(EventArgs e)
     {

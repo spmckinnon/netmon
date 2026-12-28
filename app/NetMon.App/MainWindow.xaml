@@ -8,6 +8,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
@@ -21,8 +22,16 @@
             <TextBlock x:Name="UploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold"/>
         </StackPanel>
 
-        <local:LiveChart x:Name="Chart" Grid.Row="2" Margin="0,0,0,8"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="Session download: " Foreground="#AAAAAA"/>
+            <TextBlock x:Name="SessionDownloadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
+            <TextBlock Text="Session upload: " Foreground="#AAAAAA"/>
+            <TextBlock x:Name="SessionUploadText" Text="0 B" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
+            <Button Content="Reset session" Click="ResetSession_Click" Padding="8,2"/>
+        </StackPanel>
 
-        <TextBlock Grid.Row="3" x:Name="StatusText" Text="Starting…" Foreground="#AAAAAA" FontSize="12"/>
+        <local:LiveChart x:Name="Chart" Grid.Row="3" Margin="0,0,0,8"/>
+
+        <TextBlock Grid.Row="4" x:Name="StatusText" Text="Starting…" Foreground="#AAAAAA" FontSize="12"/>
     </Grid>
 </Window>
