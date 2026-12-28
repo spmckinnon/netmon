@@ -54,4 +54,44 @@ public sealed class LanSettingsStoreTests
         store.LanAdapterId = null;
         Assert.Equal(new string?[] { "lan0", null }, seen);
     }
+
+
+    [Fact]
+    public void PollIntervalSeconds_DefaultsToOne()
+    {
+        Assert.Equal(1, new SettingsStore(TempPath()).PollIntervalSeconds);
+        Assert.Equal(1, AppSettings.Defaults.PollIntervalSeconds);
+    }
+
+    [Fact]
+    public void PollIntervalSeconds_ClampsToOneToTen()
+    {
+        var store = new SettingsStore(TempPath());
+        store.PollIntervalSeconds = 0;
+        Assert.Equal(1, store.PollIntervalSeconds);
+        store.PollIntervalSeconds = 99;
+        Assert.Equal(10, store.PollIntervalSeconds);
+        store.PollIntervalSeconds = 5;
+        Assert.Equal(5, store.PollIntervalSeconds);
+    }
+
+    [Fact]
+    public void PollIntervalSeconds_PersistsAcrossInstances_AndRaisesOnlyOnChange()
+    {
+        var path = TempPath();
+        var store = new SettingsStore(path);
+        var seen = new List<int>();
+        store.PollIntervalChanged += v => seen.Add(v);
+        store.PollIntervalSeconds = 3;
+        store.PollIntervalSeconds = 3;
+        Assert.Equal(new[] { 3 }, seen);
+        Assert.Equal(3, new SettingsStore(path).PollIntervalSeconds);
+    }
+
+    [Fact]
+    public void AppSettings_PollIntervalSeconds_ClampsOnConstruction()
+    {
+        Assert.Equal(1, (new AppSettings() with { PollIntervalSeconds = 0 }).PollIntervalSeconds);
+        Assert.Equal(10, (new AppSettings() with { PollIntervalSeconds = 42 }).PollIntervalSeconds);
+    }
 }

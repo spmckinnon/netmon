@@ -61,10 +61,11 @@ public sealed class TrafficService
 
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
+    private int _pollIntervalSeconds = 1;
 
     /// <param name="internetAdapterId">Explicit first-run pick: that adapter is
-    /// Internet and every other adapter is LAN, regardless of gateway. Null =
-    /// auto-detect by default gateway / LAN override.</param>
+    /// Internet, in addition to the LAN-override / gateway classification of
+    /// every other adapter. Null = auto-detect only.</param>
     public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null,
         IHistorySink? history = null, Func<string?>? lanAdapterIdProvider = null,
         string? internetAdapterId = null)
@@ -127,10 +128,18 @@ public sealed class TrafficService
 
     public void PollOnce() => Ingest(_source.TakeSnapshot(), _clock());
 
-    /// <summary>Background 1-second polling. No-op if already running.</summary>
-    public void Start()
+    /// <summary>Background polling every <paramref name="intervalSeconds"/> seconds
+    /// (clamped to 1..10). No-op if already running at that interval; restarts if
+    /// the interval changed. Polls immediately, then waits.</summary>
+    public void Start(int intervalSeconds = 1)
     {
-        if (_pollTask is { IsCompleted: false }) return;
+        var interval = Math.Clamp(intervalSeconds, 1, 10);
+        if (_pollTask is { IsCompleted: false })
+        {
+            if (_pollIntervalSeconds == interval) return;
+            Stop();
+        }
+        _pollIntervalSeconds = interval;
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         _pollTask = Task.Run(async () =>
@@ -138,7 +147,7 @@ public sealed class TrafficService
             while (!ct.IsCancellationRequested)
             {
                 try { PollOnce(); } catch { /* transient adapter errors: keep polling */ }
-                try { await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
+                try { await Task.Delay(TimeSpan.FromSeconds(interval), ct).ConfigureAwait(false); }
                 catch (OperationCanceledException) { break; }
             }
         }, ct);
@@ -184,9 +193,11 @@ public sealed class TrafficService
             var downRate = downDelta / dt;
             var upRate = upDelta / dt;
             hadRate = true;
-            var isInternet = _internetAdapterId is not null
-                ? snapshot.Id.Equals(_internetAdapterId, StringComparison.OrdinalIgnoreCase)
-                : TabClassifier.Classify(snapshot, LanAdapterIdOverride) == TrafficTab.Internet;
+            // The first-run pick only promotes that one adapter to Internet;
+            // every other adapter still uses the LAN override / gateway rule.
+            var isInternet = (_internetAdapterId is not null
+                    && snapshot.Id.Equals(_internetAdapterId, StringComparison.OrdinalIgnoreCase))
+                || TabClassifier.Classify(snapshot, LanAdapterIdOverride) == TrafficTab.Internet;
             var tab = isInternet ? TrafficTab.Internet : TrafficTab.Lan;
             _history?.Record(tab, prev.AtUtc, nowUtc, downDelta, upDelta);
             if (isInternet)

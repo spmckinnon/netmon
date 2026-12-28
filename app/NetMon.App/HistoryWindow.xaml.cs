@@ -32,6 +32,8 @@ public partial class HistoryWindow : Window
             _settings.ColoursChanged += SyncLegend;
             Closed += (_, _) => _settings.ColoursChanged -= SyncLegend;
         }
+        HistoryDatePicker.SelectedDate = DateTime.UtcNow.Date;
+        HistoryDatePicker.SelectedDateChanged += (_, _) => { Refresh(TrafficTab.Internet); Refresh(TrafficTab.Lan); };
         InternetRangeCombo.SelectionChanged += (_, _) => Refresh(TrafficTab.Internet);
         LanRangeCombo.SelectionChanged += (_, _) => Refresh(TrafficTab.Lan);
         InternetExportButton.Click += (_, _) => Export(TrafficTab.Internet);
@@ -77,9 +79,9 @@ public partial class HistoryWindow : Window
     {
         var (combo, grid, totals, status) = PaneFor(tab);
         var range = RangeFor(combo);
-        var now = DateTimeOffset.UtcNow;
-        var summary = _store.Aggregate(tab, range, now);
-        var (start, end) = HistoryPeriods.For(range, now);
+        var reference = ReferenceUtc();
+        var summary = _store.Aggregate(tab, range, reference);
+        var (start, end) = HistoryPeriods.For(range, reference);
         var hours = _store.GetRange(tab, start, end);
         grid.ItemsSource = hours.Select(h => new HourRow(h)).ToArray();
         totals.Text =
@@ -99,9 +101,16 @@ public partial class HistoryWindow : Window
             FileName = $"netmon-{tab.ToString().ToLowerInvariant()}-{range.ToString().ToLowerInvariant()}.csv",
         };
         if (dialog.ShowDialog(this) != true) return;
-        File.WriteAllText(dialog.FileName, _store.ExportCsv(tab, range, DateTimeOffset.UtcNow));
+        File.WriteAllText(dialog.FileName, _store.ExportCsv(tab, range, ReferenceUtc()));
         status.Text = $"Exported: {dialog.FileName}";
     }
+
+    /// <summary>Reference instant for range aggregation: the picked date at UTC
+    /// midnight, or now when no date is picked (default = today).</summary>
+    private DateTimeOffset ReferenceUtc()
+        => HistoryDatePicker.SelectedDate is { } picked
+            ? new DateTimeOffset(DateTime.SpecifyKind(picked.Date, DateTimeKind.Utc), TimeSpan.Zero)
+            : DateTimeOffset.UtcNow;
 
     private sealed record HourRow(HistoryHour Hour)
     {

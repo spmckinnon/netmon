@@ -15,8 +15,10 @@
                      Checked="AutoDetectRadio_Checked">
             <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Auto-detect (recommended)"/> — <Run x:Name="RecommendedText" Text="use the adapter with a default gateway."/></TextBlock>
         </RadioButton>
+        <RadioButton x:Name="ManualRadio" Margin="0,0,0,6" Checked="ManualRadio_Checked">
+            <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Pick an adapter instead:"/></TextBlock>
+        </RadioButton>
         <StackPanel Margin="24,0,0,12">
-            <TextBlock Text="Pick an adapter instead:" Foreground="{DynamicResource NetMon.MutedForeground}" Margin="0,0,0,4"/>
             <ComboBox x:Name="AdapterCombo" Height="26" IsEnabled="False"/>
         </StackPanel>
 

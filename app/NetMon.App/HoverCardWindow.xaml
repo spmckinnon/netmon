@@ -11,12 +11,12 @@
         <StackPanel>
             <TextBlock Text="NetMon — Internet" FontWeight="SemiBold" Margin="0,0,0,8"/>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                <TextBlock Text="Download: " Foreground="#4CAF50"/>
-                <TextBlock x:Name="DownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold"/>
+                <TextBlock x:Name="DownloadLabel" Text="Download: "/>
+                <TextBlock x:Name="DownloadText" Text="0 B/s" FontWeight="SemiBold"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Upload: " Foreground="#FF9800"/>
-                <TextBlock x:Name="UploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold"/>
+                <TextBlock x:Name="UploadLabel" Text="Upload: "/>
+                <TextBlock x:Name="UploadText" Text="0 B/s" FontWeight="SemiBold"/>
             </StackPanel>
             <TextBlock Text="Hover only — click the tray icon for the 5-minute graph."
                        Foreground="{DynamicResource NetMon.MutedForeground}" FontSize="11" Margin="0,8,0,0"

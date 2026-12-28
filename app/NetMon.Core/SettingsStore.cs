@@ -45,6 +45,23 @@ public sealed class SettingsStore
 
     public event Action<GraphColours>? ColoursChanged;
 
+    /// <summary>Polling interval in seconds (1..10, default 1). Setting it
+    /// persists immediately and raises <see cref="PollIntervalChanged"/> on a real change.</summary>
+    public int PollIntervalSeconds
+    {
+        get => Current.PollIntervalSeconds;
+        set
+        {
+            var clamped = AppSettings.ClampPollIntervalSeconds(value);
+            if (Current.PollIntervalSeconds == clamped) return;
+            Current = Current with { PollIntervalSeconds = clamped };
+            Save(Current);
+            PollIntervalChanged?.Invoke(clamped);
+        }
+    }
+
+    public event Action<int>? PollIntervalChanged;
+
     /// <summary>Theme (dark default / classic light). Setting persists
     /// immediately and raises <see cref="ThemeChanged"/> on a real change.</summary>
     public ThemeMode Theme

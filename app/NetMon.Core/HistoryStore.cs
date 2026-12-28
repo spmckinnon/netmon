@@ -54,7 +54,7 @@ public interface IHistorySink
 /// Hourly history in local SQLite, kept forever:
 /// <c>history(tab, hour_start_utc, down_bytes, up_bytes)</c>, PK (tab, hour_start_utc).
 /// Hours are stored as Unix epoch seconds (UTC, hour-aligned) so ranges sort/compare numerically.
-/// Tab-aware: #3 wires only Internet from the UI; LAN buckets are stored identically.
+/// Tab-aware: both Internet and LAN buckets are stored identically and shown on their own tabs.
 /// </summary>
 public sealed class HistoryStore : IHistorySink, IDisposable
 {

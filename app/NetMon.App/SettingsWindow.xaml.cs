@@ -42,6 +42,7 @@ public partial class SettingsWindow : Window
         _store.ThemeChanged += SyncTheme;
         SyncTheme(_store.Theme);
         SyncColours(_store.Colours);
+        SyncPollInterval(_store.PollIntervalSeconds);
         RefreshAdapters();
         Closed += (_, _) => { _store.ColoursChanged -= SyncColours; _store.ThemeChanged -= SyncTheme; };
     }
@@ -117,6 +118,25 @@ public partial class SettingsWindow : Window
             : _store.Colours with { Download = normalized };
     }
 
+    private void SyncPollInterval(int seconds)
+    {
+        foreach (ComboBoxItem item in PollIntervalCombo.Items)
+            if (item.Content?.ToString() == seconds.ToString()) PollIntervalCombo.SelectedItem = item;
+    }
+
+    private void PollIntervalCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (PollIntervalCombo.SelectedItem is ComboBoxItem { Content: string text }
+            && int.TryParse(text, out var seconds) && _store.PollIntervalSeconds != seconds)
+            _store.PollIntervalSeconds = seconds; // clamped + persisted; MainWindow restarts polling
+    }
+
+    private List<AdapterRow> BuildAdapterRows()
+        => _adapters.GroupBy(a => a.Id).Select(g => g.First())
+            .Select(a => new AdapterRow(a.Name, a.HasDefaultGateway ? "Yes" : "No",
+                TabClassifier.Classify(a, _store.LanAdapterId) == TrafficTab.Lan ? "LAN" : "Internet"))
+            .ToList();
+
     private void RefreshAdapters()
     {
         try { _adapters.Clear(); _adapters.AddRange(_provider.TakeSnapshot()); }
@@ -128,24 +148,14 @@ public partial class SettingsWindow : Window
         LanAdapterCombo.ItemsSource = choices;
         LanAdapterCombo.SelectedItem = choices.FirstOrDefault(c => c.Id == _store.LanAdapterId) ?? choices[0];
 
-        AdapterList.ItemsSource = _adapters
-            .GroupBy(a => a.Id).Select(g => g.First())
-            .Select(a => new AdapterRow(
-                a.Name,
-                a.HasDefaultGateway ? "Yes" : "No",
-                TabClassifier.Classify(a, _store.LanAdapterId) == TrafficTab.Lan ? "LAN" : "Internet"))
-            .ToList();
+        AdapterList.ItemsSource = BuildAdapterRows();
     }
 
     private void LanAdapterCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (LanAdapterCombo.SelectedItem is not LanChoice choice) return;
         _store.LanAdapterId = choice.Id; // persists; TrafficService reads it live
-        AdapterList.ItemsSource = _adapters
-            .GroupBy(a => a.Id).Select(g => g.First())
-            .Select(a => new AdapterRow(a.Name, a.HasDefaultGateway ? "Yes" : "No",
-                TabClassifier.Classify(a, _store.LanAdapterId) == TrafficTab.Lan ? "LAN" : "Internet"))
-            .ToList();
+        AdapterList.ItemsSource = BuildAdapterRows();
     }
 
     private void OverlayCheck_Changed(object sender, RoutedEventArgs e)

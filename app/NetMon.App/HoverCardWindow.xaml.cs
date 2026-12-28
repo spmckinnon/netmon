@@ -1,6 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Media;
 using NetMon.Core;
+using Color = System.Windows.Media.Color;
+using ColorConverter = System.Windows.Media.ColorConverter;
 
 namespace NetMon.App;
 
@@ -12,9 +15,32 @@ namespace NetMon.App;
 /// </summary>
 public partial class HoverCardWindow : Window
 {
+    private GraphColours _colours = GraphColours.Defaults;
+
     public HoverCardWindow()
     {
         InitializeComponent();
+        ApplyColours();
+    }
+
+    /// <summary>Graph colours (Settings single source). Applies to both the
+    /// label and the value of each row.</summary>
+    public GraphColours Colours
+    {
+        get => _colours;
+        set { _colours = value; ApplyColours(); }
+    }
+
+    public void ApplyColours()
+    {
+        try
+        {
+            var down = new SolidColorBrush((System.Windows.Media.Color)ColorConverter.ConvertFromString(_colours.Download));
+            var up = new SolidColorBrush((System.Windows.Media.Color)ColorConverter.ConvertFromString(_colours.Upload));
+            DownloadLabel.Foreground = down; DownloadText.Foreground = down;
+            UploadLabel.Foreground = up; UploadText.Foreground = up;
+        }
+        catch { /* invalid hex: keep previous */ }
     }
 
     public void UpdateRates(double downloadBytesPerSecond, double uploadBytesPerSecond)

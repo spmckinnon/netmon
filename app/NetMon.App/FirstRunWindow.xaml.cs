@@ -32,12 +32,19 @@ public partial class FirstRunWindow : Window
         foreach (var adapter in _adapters)
             AdapterCombo.Items.Add(adapter);
         AdapterCombo.DisplayMemberPath = nameof(AdapterInfo.Name);
-        if (AdapterCombo.Items.Count > 0) AdapterCombo.SelectedIndex = 0;
+        // Pre-select the gateway recommendation, not the first listed adapter.
+        if (recommended is not null)
+            AdapterCombo.SelectedItem = _adapters.FirstOrDefault(a => a.Id == recommended.Id);
     }
 
     private void AutoDetectRadio_Checked(object sender, RoutedEventArgs e)
     {
         if (AdapterCombo is not null) AdapterCombo.IsEnabled = false;
+    }
+
+    private void ManualRadio_Checked(object sender, RoutedEventArgs e)
+    {
+        if (AdapterCombo is not null) AdapterCombo.IsEnabled = true;
     }
 
     private void ThemeRadio_Checked(object sender, RoutedEventArgs e)
@@ -48,9 +55,9 @@ public partial class FirstRunWindow : Window
 
     private void StartButton_Click(object sender, RoutedEventArgs e)
     {
-        string? selectedAdapterId = AutoDetectRadio.IsChecked == true
-            ? null
-            : AdapterCombo.SelectedItem as AdapterInfo is { } picked ? picked.Id : null;
+        // Only a manual pick saves an adapter; auto-detect clears any prior pick.
+        string? selectedAdapterId = ManualRadio.IsChecked == true
+            && AdapterCombo.SelectedItem is AdapterInfo picked ? picked.Id : null;
 
         // Start from existing settings so graph colours / LAN override survive first run.
         var settings = _store.Current with

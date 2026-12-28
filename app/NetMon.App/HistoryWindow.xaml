@@ -7,18 +7,24 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
         <TextBlock Text="History (hourly, UTC)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Date:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <DatePicker x:Name="HistoryDatePicker" VerticalAlignment="Center" DisplayDateStart="2000-01-01"/>
+            <TextBlock Text="Default is today; Day/Week/Month aggregate for the chosen date." VerticalAlignment="Center" Foreground="{DynamicResource NetMon.MutedForeground}" FontSize="12" Margin="12,0,0,0"/>
+        </StackPanel>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,12">
             <Border x:Name="DownloadSwatch" Width="14" Height="14" BorderThickness="1" BorderBrush="{DynamicResource NetMon.Border}" VerticalAlignment="Center"/>
             <TextBlock x:Name="DownloadLegendText" Text="Download" VerticalAlignment="Center" Margin="6,0,16,0"/>
             <Border x:Name="UploadSwatch" Width="14" Height="14" BorderThickness="1" BorderBrush="{DynamicResource NetMon.Border}" VerticalAlignment="Center"/>
             <TextBlock x:Name="UploadLegendText" Text="Upload" VerticalAlignment="Center" Margin="6,0,0,0"/>
         </StackPanel>
 
-        <TabControl Grid.Row="2" x:Name="HistoryTabs">
+        <TabControl Grid.Row="3" x:Name="HistoryTabs">
             <TabItem Header="Internet">
                 <Grid Margin="0,12,0,0">
                     <Grid.RowDefinitions>

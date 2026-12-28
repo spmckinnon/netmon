@@ -46,6 +46,17 @@
         <StackPanel Grid.Row="2" Margin="0,0,0,12">
             <TextBlock Text="By default, the adapter without a default gateway is LAN. Override it here — traffic reclassifies on the next poll, no restart." TextWrapping="Wrap" Foreground="{DynamicResource NetMon.MutedForeground}" Margin="0,0,0,8"/>
             <ComboBox x:Name="LanAdapterCombo" DisplayMemberPath="Display" SelectionChanged="LanAdapterCombo_SelectionChanged" />
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <TextBlock Text="Poll interval (seconds):" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="PollIntervalCombo" Width="100" VerticalAlignment="Center"
+                          SelectionChanged="PollIntervalCombo_SelectionChanged">
+                    <ComboBoxItem Content="1"/>
+                    <ComboBoxItem Content="2"/>
+                    <ComboBoxItem Content="3"/>
+                    <ComboBoxItem Content="5"/>
+                    <ComboBoxItem Content="10"/>
+                </ComboBox>
+            </StackPanel>
             <CheckBox x:Name="OverlayCheck" Margin="0,12,0,0" Checked="OverlayCheck_Changed" Unchecked="OverlayCheck_Changed">Show floating overlay (always on top, Internet only)</CheckBox>
             <ListView x:Name="AdapterList" Margin="0,12,0,0" Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}" MaxHeight="220">
                 <ListView.View>

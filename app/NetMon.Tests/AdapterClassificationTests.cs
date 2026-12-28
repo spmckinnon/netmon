@@ -102,4 +102,49 @@ public sealed class AdapterClassificationTests
     {
         public IReadOnlyList<AdapterSnapshot> TakeSnapshot() => Array.Empty<AdapterSnapshot>();
     }
+
+
+    [Fact]
+    public void TrafficService_InternetPick_PromotesOnlyThatAdapter_WithoutOverride()
+    {
+        // Picked adapter has no gateway, so only the pick makes it Internet.
+        var svc = new TrafficService(new FakeSource(), internetAdapterId: "picked");
+        svc.Ingest(new[] { Snap("picked", gateway: false, received: 0), Snap("other", gateway: false, received: 0) }, T0);
+        svc.Ingest(new[] { Snap("picked", gateway: false, received: 1_000), Snap("other", gateway: false, received: 2_000) }, T0.AddSeconds(1));
+        Assert.Equal(1_000, svc.CurrentRates.InternetDownloadBytesPerSecond);
+        Assert.Equal(2_000, svc.CurrentRates.LanDownloadBytesPerSecond);
+    }
+
+    [Fact]
+    public void TrafficService_InternetPick_CoexistsWithLanOverride()
+    {
+        // Pick promotes "picked" (no gateway); LAN override still makes "lan0"
+        // LAN (even though it has a gateway) and gateway adapter Internet.
+        var svc = new TrafficService(new FakeSource(), internetAdapterId: "picked",
+            lanAdapterIdProvider: () => "lan0");
+        var snapshots = new[] { Snap("picked", gateway: false), Snap("lan0", gateway: true), Snap("gw0", gateway: true) };
+        svc.Ingest(snapshots, T0);
+        svc.Ingest(new[] { Snap("picked", gateway: false, received: 1_000), Snap("lan0", gateway: true, received: 2_000), Snap("gw0", gateway: true, received: 4_000) }, T0.AddSeconds(1));
+        Assert.Equal(5_000, svc.CurrentRates.InternetDownloadBytesPerSecond); // picked + gw0
+        Assert.Equal(2_000, svc.CurrentRates.LanDownloadBytesPerSecond); // lan0 only
+        Assert.Equal(new SessionTotals(5_000, 0, 2_000, 0), svc.SessionTotals);
+    }
+
+    [Fact]
+    public void TrafficService_InternetPick_CoexistsWithLanOverride_HistoryTabs()
+    {
+        var history = new CollectingHistory();
+        var svc = new TrafficService(new FakeSource(), history: history, internetAdapterId: "picked",
+            lanAdapterIdProvider: () => "lan0");
+        svc.Ingest(new[] { Snap("picked", gateway: false), Snap("lan0", gateway: false) }, T0);
+        svc.Ingest(new[] { Snap("picked", gateway: false, received: 100), Snap("lan0", gateway: false, received: 200) }, T0.AddSeconds(1));
+        Assert.Equal(new[] { (TrafficTab.Internet, 100L), (TrafficTab.Lan, 200L) }, history.Records);
+    }
+
+    private sealed class CollectingHistory : IHistorySink
+    {
+        public List<(TrafficTab Tab, long DownBytes)> Records { get; } = new();
+        public void Record(TrafficTab tab, DateTimeOffset fromUtc, DateTimeOffset toUtc, long downBytes, long upBytes)
+            => Records.Add((tab, downBytes));
+    }
 }

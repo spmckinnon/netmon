@@ -16,7 +16,6 @@ public partial class MainWindow : Window
     private readonly HistoryStore _history;
     private readonly NetworkInterfaceProvider _provider = new();
     private readonly TrafficService _service;
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly SettingsStore _store;
     private readonly IStartupEntry _startupEntry = new WindowsStartupEntry();
@@ -25,8 +24,6 @@ public partial class MainWindow : Window
     private DateTime _lastTrayClickUtc = DateTime.MinValue;
     private OverlayWindow? _overlay;
     private readonly HoverCardWindow _hoverCard = new();
-    private double _lastInternetDownloadBytesPerSecond;
-    private double _lastInternetUploadBytesPerSecond;
     private AppSettings _settings;
     private bool _exiting;
     private bool _settingsLoaded;
@@ -40,8 +37,9 @@ public partial class MainWindow : Window
         _settings = settings;
         InitializeComponent();
 
-        // Hourly history lives in the service loop, not the window: polling runs on a
-        // 1s DispatcherTimer, so buckets accrue while this window is hidden/minimized.
+        // Hourly history lives in the service loop, not the window: polling runs on
+        // TrafficService.Start()'s background loop, so buckets accrue while this
+        // window is hidden/minimized. Events already Dispatcher.Invoke.
         _history = new HistoryStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NetMon", "history.db"));
@@ -51,6 +49,7 @@ public partial class MainWindow : Window
 
         InternetChart.Colours = _store.Current.Colours;
         LanChart.Colours = _store.Current.Colours;
+        _hoverCard.Colours = _store.Current.Colours;
         ApplyRateColours(_store.Current.Colours);
         SyncSettingsControls();
         // Settings dialog toggles the overlay through the store, not this window.
@@ -62,6 +61,7 @@ public partial class MainWindow : Window
         SyncOverlay();
         _store.ColoursChanged += OnColoursChanged;
         _store.ThemeChanged += OnThemeChanged;
+        _store.PollIntervalChanged += interval => _service.Start(interval);
 
         _trayIcon = new NotifyIcon
         {
@@ -100,22 +100,20 @@ public partial class MainWindow : Window
         // Internet-only. Both panes are kept current, so switching is instant.
         _service.RatesUpdated += rates => Dispatcher.Invoke(() =>
         {
-            _lastInternetDownloadBytesPerSecond = rates.InternetDownloadBytesPerSecond;
-            _lastInternetUploadBytesPerSecond = rates.InternetUploadBytesPerSecond;
+            _lastInternetDownload = rates.InternetDownloadBytesPerSecond;
+            _lastInternetUpload = rates.InternetUploadBytesPerSecond;
             if (_hoverCard.IsVisible)
-                _hoverCard.UpdateRates(_lastInternetDownloadBytesPerSecond, _lastInternetUploadBytesPerSecond);
+                _hoverCard.UpdateRates(_lastInternetDownload, _lastInternetUpload);
             InternetDownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
             InternetUploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
             LanDownloadText.Text = RateFormatter.Format(rates.LanDownloadBytesPerSecond);
             LanUploadText.Text = RateFormatter.Format(rates.LanUploadBytesPerSecond);
-            _lastInternetDownload = rates.InternetDownloadBytesPerSecond;
-            _lastInternetUpload = rates.InternetUploadBytesPerSecond;
             _trayIcon.Text = $"NetMon - down {RateFormatter.Format(rates.InternetDownloadBytesPerSecond)}, up {RateFormatter.Format(rates.InternetUploadBytesPerSecond)}";
             UpdateTrayIcon(rates.InternetDownloadBytesPerSecond, rates.InternetUploadBytesPerSecond);
             _overlay?.UpdateRates(rates.InternetDownloadBytesPerSecond,
                 rates.InternetUploadBytesPerSecond, _store.Current.Colours);
             UpdateSessionDisplay(_service.SessionTotals);
-            StatusText.Text = "Polling every 1s (graph updates every 4s).";
+            StatusText.Text = $"Polling every {_store.PollIntervalSeconds}s (graph updates every 4s).";
             if (_trayPopup is { IsVisible: true }) _trayPopup.UpdateRates(rates);
         });
         _service.SessionReset += totals => Dispatcher.Invoke(() => UpdateSessionDisplay(totals));
@@ -131,9 +129,7 @@ public partial class MainWindow : Window
 
         HistoryButton.Click += (_, _) => new HistoryWindow(_history, _store) { Owner = this }.Show();
 
-        _timer.Tick += (_, _) => _service.PollOnce();
-        _timer.Start();
-        _service.PollOnce();
+        _service.Start(_store.PollIntervalSeconds);
 
         Loaded += (_, _) =>
         {
@@ -148,6 +144,7 @@ public partial class MainWindow : Window
         if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => OnColoursChanged(colours)); return; }
         InternetChart.Colours = colours;
         LanChart.Colours = colours;
+        _hoverCard.Colours = colours;
         ApplyRateColours(colours);
         UpdateTrayIcon(_lastInternetDownload, _lastInternetUpload);
     }
@@ -184,7 +181,7 @@ public partial class MainWindow : Window
 
     private void ShowHoverCard()
     {
-        _hoverCard.UpdateRates(_lastInternetDownloadBytesPerSecond, _lastInternetUploadBytesPerSecond);
+        _hoverCard.UpdateRates(_lastInternetDownload, _lastInternetUpload);
         _hoverCard.ShowNearTray();
     }
 
@@ -334,7 +331,7 @@ public partial class MainWindow : Window
         CloseTrayPopup();
         _store.ColoursChanged -= OnColoursChanged;
         _store.ThemeChanged -= OnThemeChanged;
-        _timer.Stop();
+        _service.Stop();
         _overlay?.Close();
         _hoverTimer.Stop();
         _hoverCard.HideCard();
