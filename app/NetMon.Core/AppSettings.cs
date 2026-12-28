@@ -12,6 +12,9 @@ public sealed record AppSettings(
     string? SelectedAdapterId = null,
     string? LanAdapterId = null)
 {
+    /// <summary>Graph colours for every chart/bar. Defaults to the previous
+    /// hardcoded download/upload colours.</summary>
+    public GraphColours Colours { get; init; } = GraphColours.Defaults;
     public static AppSettings Defaults { get; } = new();
 
     /// <summary>True when the user asked for auto-detect (no explicit adapter).</summary>

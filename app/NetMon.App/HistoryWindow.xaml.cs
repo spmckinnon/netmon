@@ -45,7 +45,7 @@ public partial class HistoryWindow : Window
 
     private void Export()
     {
-        var dialog = new SaveFileDialog
+        var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Filter = "CSV files (*.csv)|*.csv",
             FileName = $"netmon-internet-{SelectedRange.ToString().ToLowerInvariant()}.csv",

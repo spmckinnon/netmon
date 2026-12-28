@@ -18,8 +18,12 @@ public partial class LiveChart : System.Windows.Controls.UserControl
         InitializeComponent();
     }
 
+    /// <summary>Graph colours (Settings single source); applied on next <see cref="Draw"/>.</summary>
+    public GraphColours Colours { get; set; } = GraphColours.Defaults;
+
     public void Draw(IReadOnlyList<BucketPoint> buckets)
     {
+        ApplyColours();
         DownloadFill.Points.Clear();
         DownloadLine.Points.Clear();
         UploadLine.Points.Clear();
@@ -52,6 +56,18 @@ public partial class LiveChart : System.Windows.Controls.UserControl
         // Close the download fill along the baseline.
         DownloadFill.Points.Add(new Point(X(buckets.Count - 1), plot.Height));
         DownloadFill.Points.Add(new Point(X(0), plot.Height));
+    }
+
+    private void ApplyColours()
+    {
+        try
+        {
+            DownloadLine.Stroke = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(Colours.Download));
+            UploadLine.Stroke = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(Colours.Upload));
+            var fillHex = Colours.Download.Length == 7 ? Colours.Download + "33" : Colours.Download;
+            DownloadFill.Fill = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(fillHex));
+        }
+        catch { /* invalid hex: keep XAML defaults */ }
     }
 
     internal static string FormatRate(double bytesPerSecond) => RateFormatter.Format(bytesPerSecond);

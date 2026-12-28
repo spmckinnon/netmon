@@ -35,11 +35,12 @@ public partial class MainWindow : Window
             lanAdapterIdProvider: () => _store.LanAdapterId,
             internetAdapterId: settings.SelectedAdapterId);
 
+        Chart.Colours = _store.Current.Colours;
         SyncSettingsControls();
 
         _trayIcon = new NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application,
+            Icon = TrayIconRenderer.Render(0, 0, _store.Current.Colours),
             Text = "NetMon",
             Visible = true,
         };
@@ -55,6 +56,7 @@ public partial class MainWindow : Window
         menu.Items.Add("Exit", null, (_, _) => ExitApp());
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => ShowFromTray();
+        _trayIcon.Click += (_, _) => HandleTrayClick();
 
         // Numbers tick every second; the graph redraws only on bucket flush.
         _service.RatesUpdated += rates => Dispatcher.Invoke(() =>
@@ -62,6 +64,7 @@ public partial class MainWindow : Window
             DownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
             UploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
             _trayIcon.Text = $"NetMon - down {RateFormatter.Format(rates.InternetDownloadBytesPerSecond)}, up {RateFormatter.Format(rates.InternetUploadBytesPerSecond)}";
+            UpdateTrayIcon(rates.InternetDownloadBytesPerSecond, rates.InternetUploadBytesPerSecond);
             UpdateSessionDisplay(_service.SessionTotals);
             StatusText.Text = "Polling every 1s (Internet only; graph updates every 4s).";
         });
@@ -79,6 +82,17 @@ public partial class MainWindow : Window
             if (_service.Buckets.Count > 0) Chart.Draw(_service.Buckets); // first layout has real size
         };
     }
+
+    private void UpdateTrayIcon(double downloadBytesPerSecond, double uploadBytesPerSecond)
+    {
+        var previous = _trayIcon.Icon;
+        _trayIcon.Icon = TrayIconRenderer.Render(downloadBytesPerSecond, uploadBytesPerSecond, _store.Current.Colours);
+        previous?.Dispose();
+    }
+
+    // Seam for #7 (single-click popup): intentionally empty until the popup exists.
+    // Double-click already opens the main window via ShowFromTray.
+    private void HandleTrayClick() { }
 
     private void UpdateSessionDisplay(SessionTotals totals)
     {
