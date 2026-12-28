@@ -10,8 +10,22 @@ public sealed record AppSettings(
     bool StartWithWindows = true,
     bool HideToTrayOnClose = true,
     string? SelectedAdapterId = null,
-    string? LanAdapterId = null)
+    string? LanAdapterId = null,
+    /// <summary>Saved tray-popup placement (drag/resize); null = default bottom-right.</summary>
+    PopupBounds? PopupBounds = null)
 {
+    /// <summary>Tray-popup transparency as a Window.Opacity factor (default
+    /// 0.95). Clamped to 0.15..1.0 on assignment, including JSON
+    /// deserialization.</summary>
+    private double _popupOpacity = 0.95;
+
+    public double PopupOpacity
+    {
+        get => _popupOpacity;
+        init => _popupOpacity = ClampPopupOpacity(value);
+    }
+
+    public static double ClampPopupOpacity(double value) => Math.Clamp(value, 0.15, 1.0);
     /// <summary>Graph colours for every chart/bar. Defaults to the previous
     /// hardcoded download/upload colours.</summary>
     public GraphColours Colours { get; init; } = GraphColours.Defaults;

@@ -202,13 +202,8 @@ public partial class MainWindow : Window
 
     private void OpenTrayPopup()
     {
-        _trayPopup = new TrayPopupWindow();
+        _trayPopup = new TrayPopupWindow(_store); // restores saved bounds, or defaults bottom-right
         _trayPopup.Closed += (_, _) => _trayPopup = null;
-        // Anchor above the taskbar, bottom-right of the working area
-        // (NotifyIcon exposes no bounds; the tray sits there by convention).
-        var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
-        _trayPopup.Left = wa.Right - _trayPopup.Width - 8;
-        _trayPopup.Top = wa.Bottom - _trayPopup.Height - 8;
         _trayPopup.Show();
         _trayPopup.Focus(); // click-away (Deactivated) then closes it
         _trayPopup.ApplyColours(_store.Current.Colours, _service.GetTrayBuckets());

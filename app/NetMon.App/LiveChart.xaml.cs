@@ -16,6 +16,13 @@ public partial class LiveChart : System.Windows.Controls.UserControl
     public LiveChart()
     {
         InitializeComponent();
+        // Redraw on resize so a resized popup (or window) stretches the
+        // graph instead of leaving a stale-size drawing.
+        SizeChanged += (_, _) =>
+        {
+            if (_lastBuckets is { Count: > 0 } && ChartCanvas.RenderSize.Width > 0)
+                Draw(_lastBuckets);
+        };
     }
 
     private IReadOnlyList<BucketPoint>? _lastBuckets;
