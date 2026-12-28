@@ -1,7 +1,7 @@
 <Window x:Class="NetMon.App.ColorWheelWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Pick colour" Width="380" Height="560"
+        Title="Pick colour" Width="380" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Background="{DynamicResource NetMon.WindowBackground}" Foreground="{DynamicResource NetMon.Foreground}">
     <Grid Margin="16">
