@@ -35,7 +35,8 @@ public partial class MainWindow : Window
             lanAdapterIdProvider: () => _store.LanAdapterId,
             internetAdapterId: settings.SelectedAdapterId);
 
-        Chart.Colours = _store.Current.Colours;
+        InternetChart.Colours = _store.Current.Colours;
+        LanChart.Colours = _store.Current.Colours;
         SyncSettingsControls();
 
         _trayIcon = new NotifyIcon
