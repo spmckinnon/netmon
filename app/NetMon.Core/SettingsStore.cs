@@ -94,22 +94,6 @@ public sealed class SettingsStore
 
     public event Action<string?>? Changed;
 
-    /// <summary>Floating overlay on/off. Setting it persists immediately and
-    /// raises <see cref="OverlayChanged"/> on a real change.</summary>
-    public bool OverlayEnabled
-    {
-        get => Current.OverlayEnabled;
-        set
-        {
-            if (Current.OverlayEnabled == value) return;
-            Current = Current with { OverlayEnabled = value };
-            Save(Current);
-            OverlayChanged?.Invoke(value);
-        }
-    }
-
-    public event Action<bool>? OverlayChanged;
-
     public static string DefaultFilePath() =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

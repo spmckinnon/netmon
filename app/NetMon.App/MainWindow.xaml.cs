@@ -22,7 +22,6 @@ public partial class MainWindow : Window
     private readonly NotifyIcon _trayIcon;
     private TrayPopupWindow? _trayPopup;
     private DateTime _lastTrayClickUtc = DateTime.MinValue;
-    private OverlayWindow? _overlay;
     private readonly HoverCardWindow _hoverCard = new();
     private AppSettings _settings;
     private bool _exiting;
@@ -52,13 +51,6 @@ public partial class MainWindow : Window
         _hoverCard.Colours = _store.Current.Colours;
         ApplyRateColours(_store.Current.Colours);
         SyncSettingsControls();
-        // Settings dialog toggles the overlay through the store, not this window.
-        _store.OverlayChanged += enabled => Dispatcher.Invoke(() =>
-        {
-            if (_settingsLoaded) OverlayCheck.IsChecked = enabled;
-            SyncOverlay();
-        });
-        SyncOverlay();
         _store.ColoursChanged += OnColoursChanged;
         _store.ThemeChanged += OnThemeChanged;
         _store.PollIntervalChanged += interval => _service.Start(interval);
@@ -110,8 +102,6 @@ public partial class MainWindow : Window
             LanUploadText.Text = RateFormatter.Format(rates.LanUploadBytesPerSecond);
             _trayIcon.Text = $"NetMon - down {RateFormatter.Format(rates.InternetDownloadBytesPerSecond)}, up {RateFormatter.Format(rates.InternetUploadBytesPerSecond)}";
             UpdateTrayIcon(rates.InternetDownloadBytesPerSecond, rates.InternetUploadBytesPerSecond);
-            _overlay?.UpdateRates(rates.InternetDownloadBytesPerSecond,
-                rates.InternetUploadBytesPerSecond, _store.Current.Colours);
             UpdateSessionDisplay(_service.SessionTotals);
             StatusText.Text = $"Polling every {_store.PollIntervalSeconds}s (graph updates every 4s).";
             if (_trayPopup is { IsVisible: true }) _trayPopup.UpdateRates(rates);
@@ -246,7 +236,6 @@ public partial class MainWindow : Window
     {
         StartWithWindowsCheck.IsChecked = _settings.StartWithWindows;
         HideToTrayCheck.IsChecked = _settings.HideToTrayOnClose;
-        OverlayCheck.IsChecked = _settings.OverlayEnabled;
         DarkThemeRadio.IsChecked = _settings.Theme != ThemeMode.Light;
         LightThemeRadio.IsChecked = _settings.Theme == ThemeMode.Light;
         _settingsLoaded = true;
@@ -265,34 +254,6 @@ public partial class MainWindow : Window
         _settings = _settings with { HideToTrayOnClose = HideToTrayCheck.IsChecked == true };
         _store.Save(_settings);
         _store.Current = _settings;
-    }
-
-    private void OverlayCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!_settingsLoaded) return; // SyncSettingsControls sets this before _settingsLoaded
-        var enabled = OverlayCheck.IsChecked == true;
-        _settings = _settings with { OverlayEnabled = enabled };
-        // Going through the store persists and raises OverlayChanged -> SyncOverlay;
-        // guard against a duplicate sync when the store value is unchanged.
-        _store.OverlayEnabled = enabled;
-        _settings = _store.Current;
-    }
-
-    private void SyncOverlay()
-    {
-        if (_store.Current.OverlayEnabled)
-        {
-            if (_overlay is null)
-            {
-                _overlay = new OverlayWindow();
-                _overlay.Closed += (_, _) => _overlay = null;
-            }
-            if (!_overlay.IsVisible) _overlay.Show();
-        }
-        else if (_overlay is not null)
-        {
-            _overlay.Close(); // Closed handler clears _overlay
-        }
     }
 
     private void ThemeRadio_Checked(object sender, RoutedEventArgs e)
@@ -332,7 +293,6 @@ public partial class MainWindow : Window
         _store.ColoursChanged -= OnColoursChanged;
         _store.ThemeChanged -= OnThemeChanged;
         _service.Stop();
-        _overlay?.Close();
         _hoverTimer.Stop();
         _hoverCard.HideCard();
         _hoverCard.Close();
