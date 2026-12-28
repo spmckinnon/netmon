@@ -22,5 +22,24 @@ public enum TrafficTab { Internet, Lan }
 public static class TabClassifier
 {
     public static TrafficTab Classify(AdapterSnapshot snapshot) =>
-        snapshot.HasDefaultGateway ? TrafficTab.Internet : TrafficTab.Lan;
+        Classify(snapshot, lanAdapterIdOverride: null);
+
+    /// <summary>
+    /// Auto-detect: no default gateway = LAN, gateway = Internet. When
+    /// <paramref name="lanAdapterIdOverride"/> is set it replaces auto-detection
+    /// entirely: exactly that adapter is LAN and every other adapter is Internet
+    /// (even one without a gateway). Classification is by adapter, not destination IP.
+    /// </summary>
+    public static TrafficTab Classify(AdapterSnapshot snapshot, string? lanAdapterIdOverride) =>
+        lanAdapterIdOverride is not null
+            ? snapshot.Id == lanAdapterIdOverride ? TrafficTab.Lan : TrafficTab.Internet
+            : snapshot.HasDefaultGateway ? TrafficTab.Internet : TrafficTab.Lan;
+}
+
+/// <summary>Auto-detect helper: the first adapter without a default gateway,
+/// or null when there is none (e.g. single-gateway setups).</summary>
+public static class AdapterClassifier
+{
+    public static string? DetectLanAdapterId(IEnumerable<AdapterSnapshot> snapshots) =>
+        snapshots.FirstOrDefault(s => !s.HasDefaultGateway)?.Id;
 }
