@@ -1,9 +1,16 @@
 ﻿<Window x:Class="NetMon.App.MainWindow"
+        Icon="pack://application:,,,/NetMon.App;component/Assets/NetMon.ico"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:NetMon.App"
-        Title="NetMon" Height="500" Width="800"
+        Title="NetMon" Height="500" Width="800" MinHeight="420" MinWidth="640"
         Background="{DynamicResource NetMon.WindowBackground}" Foreground="{DynamicResource NetMon.Foreground}">
+    <Window.Resources>
+        <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Offset="0" Color="#2196F3"/>
+            <GradientStop Offset="1" Color="#4CAF50"/>
+        </LinearGradientBrush>
+    </Window.Resources>
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -13,7 +20,18 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="NetMon — live" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+        <Grid Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="NetMon — live" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <Border Height="3" CornerRadius="2" Background="{StaticResource AccentGradient}"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="✕" FontSize="14" Padding="10,4" VerticalAlignment="Top"
+                    ToolTip="Close" Click="Close_Click"/>
+        </Grid>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
             <Button x:Name="HistoryButton" Content="History…" Padding="10,4"/>
@@ -29,18 +47,22 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock x:Name="InternetDownloadLabel" Text="Download: " Foreground="#4CAF50"/>
-                        <TextBlock x:Name="InternetDownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                        <TextBlock x:Name="InternetUploadLabel" Text="Upload: " Foreground="#FF9800"/>
-                        <TextBlock x:Name="InternetUploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock Text="Session download: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
-                        <TextBlock x:Name="InternetSessionDownloadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                        <TextBlock Text="Session upload: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
-                        <TextBlock x:Name="InternetSessionUploadText" Text="0 B" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                    </StackPanel>
+                    <Border Grid.RowSpan="2" Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="InternetDownloadLabel" Text="Download: " Foreground="#2196F3" FontSize="13"/>
+                                <TextBlock x:Name="InternetDownloadText" Text="0 B/s" Foreground="#2196F3" FontWeight="SemiBold" FontSize="15" Margin="0,0,32,0"/>
+                                <TextBlock x:Name="InternetUploadLabel" Text="Upload: " Foreground="#4CAF50" FontSize="13"/>
+                                <TextBlock x:Name="InternetUploadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" FontSize="15"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock Text="Session download: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
+                                <TextBlock x:Name="InternetSessionDownloadText" Text="0 B" Foreground="#2196F3" FontWeight="SemiBold" Margin="0,0,32,0"/>
+                                <TextBlock Text="Session upload: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
+                                <TextBlock x:Name="InternetSessionUploadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                     <local:LiveChart x:Name="InternetChart" Grid.Row="2" Margin="0,0,0,8"/>
                 </Grid>
             </TabItem>
@@ -51,18 +73,22 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock x:Name="LanDownloadLabel" Text="Download: " Foreground="#4CAF50"/>
-                        <TextBlock x:Name="LanDownloadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                        <TextBlock x:Name="LanUploadLabel" Text="Upload: " Foreground="#FF9800"/>
-                        <TextBlock x:Name="LanUploadText" Text="0 B/s" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock Text="Session download: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
-                        <TextBlock x:Name="LanSessionDownloadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                        <TextBlock Text="Session upload: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
-                        <TextBlock x:Name="LanSessionUploadText" Text="0 B" Foreground="#FF9800" FontWeight="SemiBold" Margin="0,0,24,0"/>
-                    </StackPanel>
+                    <Border Grid.RowSpan="2" Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="LanDownloadLabel" Text="Download: " Foreground="#2196F3" FontSize="13"/>
+                                <TextBlock x:Name="LanDownloadText" Text="0 B/s" Foreground="#2196F3" FontWeight="SemiBold" FontSize="15" Margin="0,0,32,0"/>
+                                <TextBlock x:Name="LanUploadLabel" Text="Upload: " Foreground="#4CAF50" FontSize="13"/>
+                                <TextBlock x:Name="LanUploadText" Text="0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" FontSize="15"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock Text="Session download: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
+                                <TextBlock x:Name="LanSessionDownloadText" Text="0 B" Foreground="#2196F3" FontWeight="SemiBold" Margin="0,0,32,0"/>
+                                <TextBlock Text="Session upload: " Foreground="{DynamicResource NetMon.MutedForeground}"/>
+                                <TextBlock x:Name="LanSessionUploadText" Text="0 B" Foreground="#4CAF50" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                     <local:LiveChart x:Name="LanChart" Grid.Row="2" Margin="0,0,0,8"/>
                 </Grid>
             </TabItem>
@@ -70,15 +96,15 @@
 
         <TextBlock Grid.Row="3" x:Name="StatusText" Text="Starting…" Foreground="{DynamicResource NetMon.MutedForeground}" FontSize="12" Margin="0,8,0,0"/>
 
-        <Border Grid.Row="4" BorderBrush="{DynamicResource NetMon.MutedForeground}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+        <Border Grid.Row="4" Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,8,0,0">
             <StackPanel>
-                <TextBlock Text="Settings" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <CheckBox x:Name="StartWithWindowsCheck" Checked="StartWithWindowsCheck_Changed" Unchecked="StartWithWindowsCheck_Changed">Start with Windows</CheckBox>
-                <CheckBox x:Name="HideToTrayCheck" Checked="HideToTrayCheck_Changed" Unchecked="HideToTrayCheck_Changed">Hide to tray when I close the window</CheckBox>
-                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                    <TextBlock Text="Theme:" Margin="0,0,8,0"/>
-                    <RadioButton x:Name="DarkThemeRadio" GroupName="Theme" Checked="ThemeRadio_Checked">Dark</RadioButton>
-                    <RadioButton x:Name="LightThemeRadio" GroupName="Theme" Margin="12,0,0,0" Checked="ThemeRadio_Checked">Classic light</RadioButton>
+                <TextBlock Text="Settings" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <CheckBox x:Name="StartWithWindowsCheck" Foreground="{DynamicResource NetMon.Foreground}" Checked="StartWithWindowsCheck_Changed" Unchecked="StartWithWindowsCheck_Changed">Start with Windows</CheckBox>
+                <CheckBox x:Name="HideToTrayCheck" Foreground="{DynamicResource NetMon.Foreground}" Margin="0,6,0,0" Checked="HideToTrayCheck_Changed" Unchecked="HideToTrayCheck_Changed">Hide to tray when I close the window</CheckBox>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <TextBlock Text="Theme:" Foreground="{DynamicResource NetMon.Foreground}" Margin="0,0,8,0"/>
+                    <RadioButton x:Name="DarkThemeRadio" GroupName="Theme" Foreground="{DynamicResource NetMon.Foreground}" Checked="ThemeRadio_Checked">Dark</RadioButton>
+                    <RadioButton x:Name="LightThemeRadio" GroupName="Theme" Foreground="{DynamicResource NetMon.Foreground}" Margin="12,0,0,0" Checked="ThemeRadio_Checked">Classic light</RadioButton>
                 </StackPanel>
             </StackPanel>
         </Border>
