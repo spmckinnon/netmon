@@ -2,10 +2,14 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using ComboBox = System.Windows.Controls.ComboBox;
 using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using Microsoft.Win32;
 using NetMon.Core;
+using Color = System.Windows.Media.Color;
+using ColorConverter = System.Windows.Media.ColorConverter;
+using Brushes = System.Windows.Media.Brushes;
 
 namespace NetMon.App;
 
@@ -15,16 +19,45 @@ namespace NetMon.App;
 public partial class HistoryWindow : Window
 {
     private readonly HistoryStore _store;
+    private readonly SettingsStore? _settings;
 
-    public HistoryWindow(HistoryStore store)
+    public HistoryWindow(HistoryStore store, SettingsStore? settings = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _settings = settings;
         InitializeComponent();
+        if (_settings is not null)
+        {
+            SyncLegend(_settings.Colours);
+            _settings.ColoursChanged += SyncLegend;
+            Closed += (_, _) => _settings.ColoursChanged -= SyncLegend;
+        }
         InternetRangeCombo.SelectionChanged += (_, _) => Refresh(TrafficTab.Internet);
         LanRangeCombo.SelectionChanged += (_, _) => Refresh(TrafficTab.Lan);
         InternetExportButton.Click += (_, _) => Export(TrafficTab.Internet);
         LanExportButton.Click += (_, _) => Export(TrafficTab.Lan);
         Loaded += (_, _) => { Refresh(TrafficTab.Internet); Refresh(TrafficTab.Lan); };
+    }
+
+    private void SyncLegend(GraphColours colours)
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => SyncLegend(colours)); return; }
+        SetSwatch(DownloadSwatch, colours.Download);
+        SetSwatch(UploadSwatch, colours.Upload);
+        DownloadLegendText.Foreground = BrushFor(colours.Download);
+        UploadLegendText.Foreground = BrushFor(colours.Upload);
+    }
+
+    private static void SetSwatch(Border swatch, string hex)
+    {
+        try { swatch.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); }
+        catch { /* keep previous */ }
+    }
+
+    private static System.Windows.Media.Brush BrushFor(string hex)
+    {
+        try { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); }
+        catch { return Brushes.Gray; }
     }
 
     private static HistoryRange RangeFor(ComboBox combo) => combo.SelectedIndex switch

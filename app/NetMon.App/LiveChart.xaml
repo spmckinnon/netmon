@@ -7,7 +7,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock x:Name="ScaleLabel" Text="No data yet" Foreground="#AAAAAA" FontSize="11" Margin="8,4,8,0"/>
+        <TextBlock x:Name="ScaleLabel" Text="No data yet" Foreground="{DynamicResource NetMon.MutedForeground}" FontSize="11" Margin="8,4,8,0"/>
         <Canvas x:Name="ChartCanvas" Grid.Row="1" ClipToBounds="True">
             <Polygon x:Name="DownloadFill" Fill="#4CAF5033" StrokeThickness="0"/>
             <Polyline x:Name="DownloadLine" Stroke="#4CAF50" StrokeThickness="2" Fill="Transparent"/>

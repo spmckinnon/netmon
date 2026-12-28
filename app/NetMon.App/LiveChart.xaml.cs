@@ -18,11 +18,26 @@ public partial class LiveChart : System.Windows.Controls.UserControl
         InitializeComponent();
     }
 
-    /// <summary>Graph colours (Settings single source); applied on next <see cref="Draw"/>.</summary>
-    public GraphColours Colours { get; set; } = GraphColours.Defaults;
+    private IReadOnlyList<BucketPoint>? _lastBuckets;
+    private GraphColours _colours = GraphColours.Defaults;
+
+    /// <summary>Graph colours (Settings single source). Applies immediately,
+    /// redrawing the last buckets so a Settings change shows without a flush.</summary>
+    public GraphColours Colours
+    {
+        get => _colours;
+        set
+        {
+            _colours = value;
+            ApplyColours();
+            if (_lastBuckets is { Count: > 0 } && ChartCanvas.RenderSize.Width > 0)
+                Draw(_lastBuckets);
+        }
+    }
 
     public void Draw(IReadOnlyList<BucketPoint> buckets)
     {
+        _lastBuckets = buckets;
         ApplyColours();
         DownloadFill.Points.Clear();
         DownloadLine.Points.Clear();
