@@ -16,12 +16,13 @@ namespace NetMon.App;
 /// Issue #7: pure last-5-minutes graph popup (60 x 5s Internet buckets, download
 /// and upload overlaid on one shared scale via <see cref="LiveChart"/>), with a
 /// legend of current rates in the Settings colours. No menu, no numbers grid.
-/// Click-away closes it (<see cref="Deactivated"/>); double-click on the tray
-/// icon opens the main window instead (handled by MainWindow).
+/// It stays open until the tray icon is clicked again (MainWindow toggles it);
+/// losing focus does not close it. Double-click on the tray icon opens the
+/// main window instead (handled by MainWindow).
 ///
-/// Drag the title bar to move, drag any corner to resize; both are persisted
-/// as <see cref="PopupBounds"/> on a debounce and on close, and restored on
-/// next open. Transparency is <see cref="Window.Opacity"/> from the
+/// Drag anywhere in the window to move, drag any corner to resize; both are
+/// persisted as <see cref="PopupBounds"/> on a debounce and on close, and
+/// restored on next open. Transparency is <see cref="Window.Opacity"/> from the
 /// <c>PopupOpacity</c> setting (Settings slider, persisted).
 /// </summary>
 public partial class TrayPopupWindow : Window
@@ -30,8 +31,6 @@ public partial class TrayPopupWindow : Window
 
     private readonly SettingsStore _store;
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(SaveDebounceMs) };
-    private bool _closing;
-    private DateTime _openedAt = DateTime.UtcNow;
 
     private bool _moving;
     private Point _moveStartCursor;
@@ -55,36 +54,11 @@ public partial class TrayPopupWindow : Window
         SizeChanged += (_, _) => QueueSave();
 
         RestoreOrDefaultPlacement();
-        _openedAt = DateTime.UtcNow;
 
-        // Deactivated fires again while the window is already closing (e.g. the
-        // second click of a double-click) — Close() twice throws
-        // InvalidOperationException, so only close once.
-        Deactivated += (_, _) =>
-        {
-            // Ignore the activation bounce right after Show()/Focus() (the
-            // tray's own mouse-up can re-activate TrayNotifyWnd a few ms
-            // later) — without this the popup flashes open and shuts.
-            if (DateTime.UtcNow - _openedAt < TimeSpan.FromMilliseconds(150)) return;
-            TryClose();
-        };
         Closed += (_, _) => { _saveTimer.Stop(); _store.PopupOpacityChanged -= OnOpacityChanged; };
     }
 
     private void OnOpacityChanged(double opacity) => Dispatcher.Invoke(() => Opacity = opacity);
-
-    // A _closing flag alone isn't enough: Close() can be entered from outside
-    // (MainWindow.CloseTrayPopup on double-click), and Deactivated then fires
-    // *during* that close, so the handler would call Close() on a window
-    // already in its closing state. The flag covers the handler re-firing;
-    // the catch covers the external-Close case.
-    private void TryClose()
-    {
-        if (_closing) return;
-        _closing = true;
-        try { Close(); }
-        catch (InvalidOperationException) { /* already closing — nothing left to do */ }
-    }
 
     /// <summary>Apply Settings colours to the chart and legend, then redraw.</summary>
     public void ApplyColours(GraphColours colours, IReadOnlyList<BucketPoint> buckets)
@@ -145,19 +119,21 @@ public partial class TrayPopupWindow : Window
     }
 
     // Manual drag instead of DragMove(): capture the mouse and move by
-    // cursor delta, same pattern as the corner resize.
-    private void DragBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    // cursor delta, same pattern as the corner resize. Anywhere in the
+    // window (chart, legend, header) starts a move; the corner handles
+    // set e.Handled on their own down, so they resize instead.
+    private void Body_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState != MouseButtonState.Pressed || sender is not Border bar) return;
+        if (e.ButtonState != MouseButtonState.Pressed || _resizeCorner is not null) return;
         _moving = true;
         _moveStartCursor = CursorPositionDip();
         _moveStartLeft = Left;
         _moveStartTop = Top;
-        bar.CaptureMouse();
+        RootGrid.CaptureMouse();
         e.Handled = true;
     }
 
-    private void DragBar_MouseMove(object sender, MouseEventArgs e)
+    private void Body_MouseMove(object sender, MouseEventArgs e)
     {
         if (!_moving || Mouse.LeftButton != MouseButtonState.Pressed) return;
         var current = CursorPositionDip();
@@ -166,11 +142,11 @@ public partial class TrayPopupWindow : Window
         e.Handled = true;
     }
 
-    private void DragBar_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void Body_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (!_moving) return;
         _moving = false;
-        (sender as Border)?.ReleaseMouseCapture();
+        RootGrid.ReleaseMouseCapture();
         SaveBounds();
         e.Handled = true;
     }

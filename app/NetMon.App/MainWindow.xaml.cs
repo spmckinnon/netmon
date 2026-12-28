@@ -205,7 +205,7 @@ public partial class MainWindow : Window
         _trayPopup = new TrayPopupWindow(_store); // restores saved bounds, or defaults bottom-right
         _trayPopup.Closed += (_, _) => _trayPopup = null;
         _trayPopup.Show();
-        _trayPopup.Focus(); // click-away (Deactivated) then closes it
+        _trayPopup.Focus(); // keep it on top; it closes only on the next tray click
         _trayPopup.ApplyColours(_store.Current.Colours, _service.GetTrayBuckets());
         _trayPopup.UpdateRates(_service.CurrentRates);
     }
