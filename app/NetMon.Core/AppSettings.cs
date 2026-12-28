@@ -2,6 +2,9 @@ namespace NetMon.Core;
 
 public enum ThemeMode { Dark, Light }
 
+/// <summary>Rate display units: binary bytes (KiB/MiB) or decimal bits (kbit/Mbit).</summary>
+public enum DisplayUnits { Bytes, Megabits }
+
 /// <summary>App settings, persisted as JSON (see <see cref="SettingsStore"/>).
 /// Defaults follow the spec: dark theme, start with Windows, hide to tray.</summary>
 public sealed record AppSettings(
@@ -41,6 +44,22 @@ public sealed record AppSettings(
     }
 
     public static int ClampPollIntervalSeconds(int value) => Math.Clamp(value, 1, 10);
+
+    /// <summary>Units for per-second rates (default Megabits). Totals stay in bytes.</summary>
+    public DisplayUnits Units { get; init; } = DisplayUnits.Megabits;
+
+    private int _iconThresholdMbps = 100;
+
+    /// <summary>Tray icon highlight threshold in Mbit/s (default 100). An arrow
+    /// highlights when its rate stays at or above this for over 2 seconds.
+    /// Clamped to 1..1000 on assignment, including JSON deserialization.</summary>
+    public int IconThresholdMbps
+    {
+        get => _iconThresholdMbps;
+        init => _iconThresholdMbps = ClampIconThresholdMbps(value);
+    }
+
+    public static int ClampIconThresholdMbps(int value) => Math.Clamp(value, 1, 1000);
     public static AppSettings Defaults { get; } = new();
 
     /// <summary>True when the user asked for auto-detect (no explicit adapter).</summary>

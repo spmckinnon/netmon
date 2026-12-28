@@ -1,82 +1,97 @@
-<Window x:Class="NetMon.App.SettingsWindow"
+﻿<Window x:Class="NetMon.App.SettingsWindow"
+        Icon="pack://application:,,,/NetMon.App;component/Assets/NetMon.ico"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="NetMon Settings" Height="620" Width="520"
+        Title="NetMon Settings" Width="620" Height="Auto" SizeToContent="Height"
+        MinWidth="560" MaxHeight="1400"
         Background="{DynamicResource NetMon.WindowBackground}" Foreground="{DynamicResource NetMon.Foreground}" WindowStartupLocation="CenterOwner">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
-        <StackPanel Margin="0,0,0,16">
-            <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                <TextBlock Text="Theme:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <RadioButton x:Name="DarkThemeRadio" GroupName="SettingsTheme" Checked="ThemeRadio_Checked">Dark (default)</RadioButton>
-                <RadioButton x:Name="LightThemeRadio" GroupName="SettingsTheme" Margin="12,0,0,0" Checked="ThemeRadio_Checked">Classic light</RadioButton>
-            </StackPanel>
-            <TextBlock Text="Graph colours — download and upload. Applies instantly to the main graph, tray popup, history and tray bars." TextWrapping="Wrap" Foreground="{DynamicResource NetMon.MutedForeground}" Margin="0,0,0,8"/>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock Text="Preset:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox x:Name="PresetCombo" Width="260" SelectionChanged="PresetCombo_SelectionChanged"/>
-            </StackPanel>
-            <StackPanel Margin="0,0,0,6">
-                <TextBlock Text="Download colour" FontWeight="SemiBold" Margin="0,0,0,4"/>
+    <StackPanel Margin="16">
+        <!-- Appearance -->
+        <Border Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}"
+                BorderThickness="1" CornerRadius="0" Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                <TextBlock Text="Rate units" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                    <RadioButton x:Name="MegabitsRadio" GroupName="SettingsUnits" Checked="UnitsRadio_Checked">Megabits (kbit/s, Mbit/s)</RadioButton>
+                    <RadioButton x:Name="MegabytesRadio" GroupName="SettingsUnits" Margin="16,0,0,0" Checked="UnitsRadio_Checked">Megabytes (KiB/s, MiB/s)</RadioButton>
+                </StackPanel>
+                <TextBlock Text="Tray icon highlight" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <StackPanel Orientation="Horizontal">
-                    <Border x:Name="DownloadSwatch" Width="28" Height="28" BorderThickness="1" BorderBrush="{DynamicResource NetMon.Border}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Highlight threshold (Mbit/s):" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBox x:Name="IconThresholdBox" Width="80" VerticalAlignment="Center" LostFocus="IconThresholdBox_LostFocus" KeyDown="IconThresholdBox_KeyDown"/>
+                </StackPanel>
+                <TextBlock Text="An arrow highlights when its rate stays above this for over 2s." TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource NetMon.MutedForeground}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Graph colours -->
+        <Border Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}"
+                BorderThickness="1" CornerRadius="0" Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Graph colours" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock Text="Download and upload colours. Applies instantly to the main graph, tray popup, history and tray bars." TextWrapping="Wrap" Foreground="{DynamicResource NetMon.MutedForeground}" Margin="0,0,0,12"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                    <TextBlock Text="Preset:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="PresetCombo" Width="280" SelectionChanged="PresetCombo_SelectionChanged"/>
+                </StackPanel>
+                <TextBlock Text="Download colour" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                    <Button x:Name="DownloadSwatchButton" Padding="0" Background="Transparent" BorderBrush="{DynamicResource NetMon.Border}" BorderThickness="1" VerticalAlignment="Center" Cursor="Hand" ToolTip="Open colour picker" Tag="Download" Click="Swatch_Click">
+                        <Border x:Name="DownloadSwatch" Width="32" Height="32" Background="Transparent"/>
+                    </Button>
                     <TextBox x:Name="DownloadHexBox" Width="110" Margin="8,0" VerticalAlignment="Center" LostFocus="HexBox_LostFocus" KeyDown="HexBox_KeyDown" Tag="Download"/>
-                    <ComboBox x:Name="DownloadPalette" Width="170" VerticalAlignment="Center" SelectionChanged="Palette_SelectionChanged" Tag="Download"/>
                 </StackPanel>
-            </StackPanel>
-            <StackPanel Margin="0,0,0,4">
-                <TextBlock Text="Upload colour" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBlock Text="Upload colour" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <StackPanel Orientation="Horizontal">
-                    <Border x:Name="UploadSwatch" Width="28" Height="28" BorderThickness="1" BorderBrush="{DynamicResource NetMon.Border}" VerticalAlignment="Center"/>
+                    <Button x:Name="UploadSwatchButton" Padding="0" Background="Transparent" BorderBrush="{DynamicResource NetMon.Border}" BorderThickness="1" VerticalAlignment="Center" Cursor="Hand" ToolTip="Open colour picker" Tag="Upload" Click="Swatch_Click">
+                        <Border x:Name="UploadSwatch" Width="32" Height="32" Background="Transparent"/>
+                    </Button>
                     <TextBox x:Name="UploadHexBox" Width="110" Margin="8,0" VerticalAlignment="Center" LostFocus="HexBox_LostFocus" KeyDown="HexBox_KeyDown" Tag="Upload"/>
-                    <ComboBox x:Name="UploadPalette" Width="170" VerticalAlignment="Center" SelectionChanged="Palette_SelectionChanged" Tag="Upload"/>
                 </StackPanel>
             </StackPanel>
-        </StackPanel>
+        </Border>
 
-        <TextBlock Grid.Row="1" Text="LAN adapter" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <StackPanel Grid.Row="2" Margin="0,0,0,12">
-            <TextBlock Text="By default, the adapter without a default gateway is LAN. Override it here — traffic reclassifies on the next poll, no restart." TextWrapping="Wrap" Foreground="{DynamicResource NetMon.MutedForeground}" Margin="0,0,0,8"/>
-            <ComboBox x:Name="LanAdapterCombo" DisplayMemberPath="Display" SelectionChanged="LanAdapterCombo_SelectionChanged" />
-            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                <TextBlock Text="Poll interval (seconds):" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox x:Name="PollIntervalCombo" Width="100" VerticalAlignment="Center"
-                          SelectionChanged="PollIntervalCombo_SelectionChanged">
-                    <ComboBoxItem Content="1"/>
-                    <ComboBoxItem Content="2"/>
-                    <ComboBoxItem Content="3"/>
-                    <ComboBoxItem Content="5"/>
-                    <ComboBoxItem Content="10"/>
-                </ComboBox>
-            </StackPanel>
-            <StackPanel Margin="0,8,0,0">
-                <TextBlock Text="Tray popup transparency" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- LAN adapter -->
+        <Border Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}"
+                BorderThickness="1" CornerRadius="0" Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="LAN adapter" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock Text="By default, the adapter without a default gateway is LAN. Override it here — traffic reclassifies on the next poll, no restart." TextWrapping="Wrap" Foreground="{DynamicResource NetMon.MutedForeground}" Margin="0,0,0,12"/>
+                <TextBlock Text="Adapter override" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ComboBox x:Name="LanAdapterCombo" DisplayMemberPath="Display" SelectionChanged="LanAdapterCombo_SelectionChanged" Margin="0,0,0,14"/>
+                <TextBlock Text="Poll interval" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                    <TextBlock Text="Poll every (seconds):" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="PollIntervalCombo" Width="100" VerticalAlignment="Center"
+                              SelectionChanged="PollIntervalCombo_SelectionChanged">
+                        <ComboBoxItem Content="1"/>
+                        <ComboBoxItem Content="2"/>
+                        <ComboBoxItem Content="3"/>
+                        <ComboBoxItem Content="5"/>
+                        <ComboBoxItem Content="10"/>
+                    </ComboBox>
+                </StackPanel>
+                <TextBlock Text="Tray popup transparency" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
                     <Slider x:Name="PopupOpacitySlider" Width="260" Minimum="15" Maximum="100" Value="95" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="PopupOpacitySlider_ValueChanged"/>
                     <TextBlock x:Name="PopupOpacityText" Text="95%" VerticalAlignment="Center" Margin="8,0,0,0"/>
                 </StackPanel>
+                <TextBlock Text="Detected adapters" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ListView x:Name="AdapterList" Background="{DynamicResource NetMon.ChartBackground}" BorderBrush="{DynamicResource NetMon.Border}" MaxHeight="220">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="Adapter" DisplayMemberBinding="{Binding Name}" Width="260"/>
+                            <GridViewColumn Header="Default gateway" DisplayMemberBinding="{Binding Gateway}" Width="130"/>
+                            <GridViewColumn Header="Classified as" DisplayMemberBinding="{Binding Classification}" Width="110"/>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
             </StackPanel>
-            <ListView x:Name="AdapterList" Margin="0,12,0,0" Background="{DynamicResource NetMon.Surface}" BorderBrush="{DynamicResource NetMon.Border}" MaxHeight="220">
-                <ListView.View>
-                    <GridView>
-                        <GridViewColumn Header="Adapter" DisplayMemberBinding="{Binding Name}" Width="220"/>
-                        <GridViewColumn Header="Default gateway" DisplayMemberBinding="{Binding Gateway}" Width="140"/>
-                        <GridViewColumn Header="Classified as" DisplayMemberBinding="{Binding Classification}" Width="120"/>
-                    </GridView>
-                </ListView.View>
-            </ListView>
-        </StackPanel>
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,4">
             <Button Content="Close" Padding="16,6" IsDefault="True" Click="Close_Click"/>
         </StackPanel>
-    </Grid>
-    </ScrollViewer>
+    </StackPanel>
 </Window>

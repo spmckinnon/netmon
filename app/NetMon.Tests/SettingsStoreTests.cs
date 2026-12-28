@@ -94,4 +94,30 @@ public sealed class LanSettingsStoreTests
         Assert.Equal(1, (new AppSettings() with { PollIntervalSeconds = 0 }).PollIntervalSeconds);
         Assert.Equal(10, (new AppSettings() with { PollIntervalSeconds = 42 }).PollIntervalSeconds);
     }
+
+    [Fact]
+    public void IconThresholdMbps_DefaultsTo100_AndClampsTo1To1000()
+    {
+        Assert.Equal(100, new SettingsStore(TempPath()).IconThresholdMbps);
+        var store = new SettingsStore(TempPath());
+        store.IconThresholdMbps = 0;
+        Assert.Equal(1, store.IconThresholdMbps);
+        store.IconThresholdMbps = 5000;
+        Assert.Equal(1000, store.IconThresholdMbps);
+        store.IconThresholdMbps = 250;
+        Assert.Equal(250, store.IconThresholdMbps);
+    }
+
+    [Fact]
+    public void IconThresholdMbps_PersistsAcrossInstances_AndRaisesOnlyOnChange()
+    {
+        var path = TempPath();
+        var store = new SettingsStore(path);
+        var seen = new List<int>();
+        store.IconThresholdMbpsChanged += v => seen.Add(v);
+        store.IconThresholdMbps = 100; // already default
+        store.IconThresholdMbps = 50;
+        Assert.Equal(new[] { 50 }, seen);
+        Assert.Equal(50, new SettingsStore(path).IconThresholdMbps);
+    }
 }

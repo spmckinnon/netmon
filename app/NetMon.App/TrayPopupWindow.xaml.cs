@@ -13,7 +13,7 @@ using Point = System.Windows.Point;
 namespace NetMon.App;
 
 /// <summary>
-/// Issue #7: pure last-5-minutes graph popup (60 x 5s Internet buckets, download
+/// Issue #7: pure last-10-minutes graph popup (120 x 5s Internet buckets, download
 /// and upload overlaid on one shared scale via <see cref="LiveChart"/>), with a
 /// legend of current rates in the Settings colours. No menu, no numbers grid.
 /// It stays open until the tray icon is clicked again (MainWindow toggles it);
@@ -22,8 +22,10 @@ namespace NetMon.App;
 ///
 /// Drag anywhere in the window to move, drag any corner or edge to resize;
 /// both are persisted as <see cref="PopupBounds"/> on a debounce and on close, and
-/// restored on next open. Transparency is <see cref="Window.Opacity"/> from the
-/// <c>PopupOpacity</c> setting (Settings slider, persisted).
+/// restored on next open. Transparency is background-only: the panel chrome
+/// (window, header, footer) and chart area get <c>PopupOpacity</c> alpha
+/// (Settings slider, persisted) while text and chart lines stay fully opaque,
+/// so the desktop shows through without washing the content out.
 /// </summary>
 public partial class TrayPopupWindow : Window
 {
@@ -46,19 +48,66 @@ public partial class TrayPopupWindow : Window
         _store = store;
         InitializeComponent();
         TrayChart.MaxPoints = TrafficService.MaxTrayBuckets;
-        Opacity = _store.PopupOpacity;
+        TrayChart.BucketSeconds = 5;
+        TrayChart.ShowMinuteMarkers = true;
+        TrayChart.AnchorRight = true;
+        TrayChart.Units = _store.Units;
+        ApplyTransparency(_store.PopupOpacity);
         _store.PopupOpacityChanged += OnOpacityChanged;
+        _store.ThemeChanged += OnThemeChanged;
 
         _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); SaveBounds(); };
+        // ClipToBorderEffect is .NET 9+; keep the children (header, chart,
+        // footer) inside the rounded corners with a matching clip instead.
+        PopupBorder.SizeChanged += (_, _) => PopupBorder.Clip =
+            new RectangleGeometry(new Rect(0, 0, PopupBorder.ActualWidth, PopupBorder.ActualHeight), 8, 8);
         LocationChanged += (_, _) => QueueSave();
         SizeChanged += (_, _) => QueueSave();
 
         RestoreOrDefaultPlacement();
 
-        Closed += (_, _) => { _saveTimer.Stop(); _store.PopupOpacityChanged -= OnOpacityChanged; };
+        Closed += (_, _) => { _saveTimer.Stop(); _store.PopupOpacityChanged -= OnOpacityChanged; _store.ThemeChanged -= OnThemeChanged; };
     }
 
-    private void OnOpacityChanged(double opacity) => Dispatcher.Invoke(() => Opacity = opacity);
+    private void OnOpacityChanged(double opacity) => Dispatcher.Invoke(() => ApplyTransparency(opacity));
+
+    /// <summary>Re-apply the current setting (called on the poll tick while
+    /// visible, so a slider change is picked up even if the event was missed).
+    /// Skips the brush rebuild when nothing changed — the poll tick hits this
+    /// once a second while the popup is open.</summary>
+    public void RefreshTransparency()
+    {
+        var opacity = _store.PopupOpacity;
+        var theme = _store.Current.Theme;
+        if (opacity == _appliedOpacity && theme == _appliedTheme) return;
+        ApplyTransparency(opacity);
+    }
+
+    private double _appliedOpacity = double.NaN;
+    private ThemeMode _appliedTheme = (ThemeMode)(-1);
+
+    private void OnThemeChanged(ThemeMode _) => Dispatcher.Invoke(() => ApplyTransparency(_store.PopupOpacity));
+
+    /// <summary>Panel chrome alpha only (Window.Opacity would fade the text and
+    /// lines too); the chart area is transparent so the window background
+    /// shows through it.</summary>
+    private void ApplyTransparency(double opacity)
+    {
+        Opacity = 1.0;
+        var theme = _store.Current.Theme;
+        _appliedOpacity = opacity;
+        _appliedTheme = theme;
+        PopupBorder.Background = Translucent(AppTheme.ChartBackgroundColor(theme), opacity);
+        HeaderBorder.Background = Translucent(AppTheme.SurfaceColor(theme), opacity);
+        FooterBorder.Background = Translucent(AppTheme.ChartBackgroundColor(theme), opacity);
+        TrayChart.Background = Brushes.Transparent;
+    }
+
+    private static SolidColorBrush Translucent(System.Windows.Media.Color baseColour, double opacity)
+        => new(System.Windows.Media.Color.FromArgb((byte)Math.Round(Math.Clamp(opacity, 0.15, 1.0) * 255), baseColour.R, baseColour.G, baseColour.B));
+
+    /// <summary>Apply rate units to the chart scale (redraws last buckets).</summary>
+    public void ApplyUnits(DisplayUnits units) => TrayChart.Units = units;
 
     /// <summary>Apply Settings colours to the chart and legend, then redraw.</summary>
     public void ApplyColours(GraphColours colours, IReadOnlyList<BucketPoint> buckets)
@@ -72,8 +121,8 @@ public partial class TrayPopupWindow : Window
     /// <summary>Refresh the legend with the current Internet rates (every poll).</summary>
     public void UpdateRates(TrafficRates rates)
     {
-        DownloadLegend.Text = $"▼ Download: {RateFormatter.Format(rates.InternetDownloadBytesPerSecond)}";
-        UploadLegend.Text = $"▲ Upload: {RateFormatter.Format(rates.InternetUploadBytesPerSecond)}";
+        DownloadLegend.Text = $"▼ Download: {RateFormatter.Format(rates.InternetDownloadBytesPerSecond, _store.Units)}";
+        UploadLegend.Text = $"▲ Upload: {RateFormatter.Format(rates.InternetUploadBytesPerSecond, _store.Units)}";
     }
 
     private void RestoreOrDefaultPlacement()

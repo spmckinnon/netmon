@@ -95,12 +95,12 @@ public sealed class TabBucketTests
     }
 
     [Fact]
-    public void Buckets_PerTabCapAtThirty_Independently()
+    public void Buckets_PerTabCapAtMax_Independently()
     {
         var svc = Service();
-        // 35 polls after baseline = 8 flushes of 4 samples + 3 leftover; use 121 polls for 30 flushes + overflow check via cap.
+        // MaxBuckets+1 flushes per tab; cap trims the oldest independently.
         svc.Ingest(new[] { Internet(0, 0), Lan(0, 0) }, T0);
-        for (var i = 1; i <= 124; i++)
+        for (var i = 1; i <= (TrafficService.MaxBuckets + 1) * 4; i++)
             svc.Ingest(new[] { Internet(0, 1000L * i), Lan(0, 2000L * i) }, T0.AddSeconds(i));
 
         Assert.Equal(TrafficService.MaxBuckets, svc.GetBuckets(TrafficTab.Internet).Count);

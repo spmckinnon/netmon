@@ -34,12 +34,12 @@ public sealed record BucketPoint(
 public sealed class TrafficService
 {
     public const int BucketSeconds = 4;
-    public const int MaxBuckets = 30; // 30 x 4s = 120s window
+    public const int MaxBuckets = 300; // 300 x 4s = 1200s (last 20 minutes)
 
-    /// <summary>Tray popup window (#7): 5-second averages, 60 points = last 5 minutes.
-    /// Internet only, on its own schedule independent of the main 4s/30 buckets.</summary>
+    /// <summary>Tray popup window (#7): 5-second averages, 120 points = last 10 minutes.
+    /// Internet only, on its own schedule independent of the main 4s/300 buckets.</summary>
     public const int TrayBucketSeconds = 5;
-    public const int MaxTrayBuckets = 60; // 60 x 5s = 300s window
+    public const int MaxTrayBuckets = 120; // 120 x 5s = 600s window
 
     private readonly ICounterSource _source;
     private readonly Func<DateTimeOffset> _clock;
@@ -98,7 +98,7 @@ public sealed class TrafficService
     public IReadOnlyList<BucketPoint> Buckets => GetBuckets(TrafficTab.Internet);
 
     /// <summary>Flushed 5-second Internet buckets for the tray popup, oldest first,
-    /// at most <see cref="MaxTrayBuckets"/> (last 5 minutes).</summary>
+    /// at most <see cref="MaxTrayBuckets"/> (last 10 minutes).</summary>
     public IReadOnlyList<BucketPoint> GetTrayBuckets() => _trayState.Buckets.ToArray();
 
     /// <summary>Bytes since app start or last <see cref="ResetSession"/>, per tab.</summary>

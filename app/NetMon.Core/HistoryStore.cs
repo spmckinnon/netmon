@@ -62,14 +62,24 @@ public sealed class HistoryStore : IHistorySink, IDisposable
     private readonly object _lock = new();
     private bool _disposed;
 
+    // CPU/IO: per-poll deltas are accumulated in memory and written in batches
+    // instead of one SQLite upsert (with a fresh connection) per poll per adapter.
+    // Flush points: hour roll, 60s elapsed, any read, Dispose. Crash loses at
+    // most one minute of history — invisible at hourly granularity.
+    private const int FlushIntervalSeconds = 60;
+    private readonly Dictionary<(TrafficTab Tab, long HourUnix), (long Down, long Up)> _pending = new();
+    private long _currentHourUnix = long.MinValue;
+    private DateTime _lastFlushUtc = DateTime.UtcNow;
+    private SqliteConnection? _conn;
+
     public HistoryStore(string dbPath)
     {
         if (string.IsNullOrWhiteSpace(dbPath)) throw new ArgumentException("Path required.", nameof(dbPath));
         var dir = Path.GetDirectoryName(Path.GetFullPath(dbPath));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         _connectionString = new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false }.ToString();
-        using var conn = Open();
-        using var cmd = conn.CreateCommand();
+        GetConn(); // opens the shared connection and creates the table below
+        using var cmd = _conn!.CreateCommand();
         cmd.CommandText = """
             CREATE TABLE IF NOT EXISTS history (
                 tab TEXT NOT NULL,
@@ -110,23 +120,46 @@ public sealed class HistoryStore : IHistorySink, IDisposable
     private void AddToHour(TrafficTab tab, DateTimeOffset hourStartUtc, long downBytes, long upBytes)
     {
         if (downBytes == 0 && upBytes == 0) return;
+        var hourUnix = hourStartUtc.ToUnixTimeSeconds();
         lock (_lock)
         {
-            using var conn = Open();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = """
-                INSERT INTO history (tab, hour_start_utc, down_bytes, up_bytes)
-                VALUES ($tab, $hour, $down, $up)
-                ON CONFLICT (tab, hour_start_utc) DO UPDATE SET
-                    down_bytes = down_bytes + excluded.down_bytes,
-                    up_bytes = up_bytes + excluded.up_bytes;
-                """;
-            cmd.Parameters.AddWithValue("$tab", tab.ToString());
-            cmd.Parameters.AddWithValue("$hour", hourStartUtc.ToUnixTimeSeconds());
-            cmd.Parameters.AddWithValue("$down", downBytes);
-            cmd.Parameters.AddWithValue("$up", upBytes);
-            cmd.ExecuteNonQuery();
+            // Hour roll: the previous hour's bucket is complete — write it out.
+            if (_currentHourUnix != long.MinValue && hourUnix != _currentHourUnix) FlushPendingLocked();
+            _currentHourUnix = hourUnix;
+
+            var key = (tab, hourUnix);
+            if (_pending.TryGetValue(key, out var cur)) _pending[key] = (cur.Down + downBytes, cur.Up + upBytes);
+            else _pending[key] = (downBytes, upBytes);
+
+            if ((DateTime.UtcNow - _lastFlushUtc).TotalSeconds >= FlushIntervalSeconds) FlushPendingLocked();
         }
+    }
+
+    /// <summary>Writes all pending deltas in one command. Caller holds _lock.</summary>
+    private void FlushPendingLocked()
+    {
+        if (_pending.Count == 0) { _lastFlushUtc = DateTime.UtcNow; return; }
+        var conn = GetConn();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO history (tab, hour_start_utc, down_bytes, up_bytes)
+            VALUES ($tab0, $hour0, $down0, $up0)
+            ON CONFLICT (tab, hour_start_utc) DO UPDATE SET
+                down_bytes = down_bytes + excluded.down_bytes,
+                up_bytes = up_bytes + excluded.up_bytes;
+            """;
+        var i = 0;
+        foreach (var ((tab, hourUnix), (down, up)) in _pending)
+        {
+            cmd.Parameters.AddWithValue($"$tab{i}", tab.ToString());
+            cmd.Parameters.AddWithValue($"$hour{i}", hourUnix);
+            cmd.Parameters.AddWithValue($"$down{i}", down);
+            cmd.Parameters.AddWithValue($"$up{i}", up);
+            i++;
+        }
+        cmd.ExecuteNonQuery();
+        _pending.Clear();
+        _lastFlushUtc = DateTime.UtcNow;
     }
 
     /// <summary>Buckets with hour_start &gt;= <paramref name="startUtc"/> and &lt; <paramref name="endUtcExclusive"/>, oldest first.</summary>
@@ -134,7 +167,8 @@ public sealed class HistoryStore : IHistorySink, IDisposable
     {
         lock (_lock)
         {
-            using var conn = Open();
+            FlushPendingLocked();
+            using var conn = GetConn();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = """
                 SELECT hour_start_utc, down_bytes, up_bytes FROM history
@@ -157,7 +191,8 @@ public sealed class HistoryStore : IHistorySink, IDisposable
         var (start, end) = HistoryPeriods.For(range, referenceUtc);
         lock (_lock)
         {
-            using var conn = Open();
+            FlushPendingLocked();
+            using var conn = GetConn();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = """
                 SELECT COALESCE(SUM(down_bytes),0), COALESCE(SUM(up_bytes),0), COUNT(*)
@@ -197,14 +232,27 @@ public sealed class HistoryStore : IHistorySink, IDisposable
         return ExportCsv(tab, start, end);
     }
 
-    public void Dispose() => _disposed = true;
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            try { FlushPendingLocked(); } catch { /* best effort on shutdown */ }
+            _conn?.Dispose();
+            _conn = null;
+            _disposed = true;
+        }
+    }
 
-    private SqliteConnection Open()
+    /// <summary>One long-lived connection reused for every write/read (caller
+    /// holds _lock); reopened only if it went bad. Caller holds _lock.</summary>
+    private SqliteConnection GetConn()
     {
         if (_disposed) throw new ObjectDisposedException(nameof(HistoryStore));
-        var conn = new SqliteConnection(_connectionString);
-        conn.Open();
-        return conn;
+        if (_conn is { State: System.Data.ConnectionState.Open }) return _conn;
+        _conn?.Dispose();
+        _conn = new SqliteConnection(_connectionString);
+        _conn.Open();
+        return _conn;
     }
 
     public static DateTimeOffset FloorToHour(DateTimeOffset utc) =>
