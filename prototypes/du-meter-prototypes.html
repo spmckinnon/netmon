@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DU Meter Clone — Visual Prototypes</title>
+<style>
+:root{--bg:#0b0f14;--panel:#11181f;--panel2:#161f28;--border:#24313d;--ink:#e6edf3;--muted:#8b9aa8;--down:#38bdf8;--up:#34d399;--warn:#fbbf24;--danger:#f87171;--accent:#38bdf8;--mono:'Cascadia Code','JetBrains Mono',Consolas,monospace;--sans:'Segoe UI',system-ui,sans-serif}
+body.light{--bg:#eef1f4;--panel:#ffffff;--panel2:#f4f6f8;--border:#d5dde4;--ink:#18222b;--muted:#5d6f7e;--down:#0284c7;--up:#059669;--warn:#d97706;--danger:#dc2626}
+*{box-sizing:border-box}body{margin:0;font-family:var(--sans);background:var(--bg);color:var(--ink)}
+.topbar{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+.logo{font-weight:700;letter-spacing:.02em}.logo b{color:var(--down)}
+nav{display:flex;gap:6px;flex-wrap:wrap}.navbtn{border:1px solid var(--border);background:var(--panel2);color:var(--ink);padding:7px 12px;border-radius:7px;cursor:pointer;font:inherit;font-size:13px}
+.navbtn.active{background:var(--down);border-color:var(--down);color:#04121c;font-weight:600}
+.spacer{flex:1}.seg{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}.seg button{border:0;background:var(--panel2);color:var(--ink);padding:7px 11px;cursor:pointer;font:inherit;font-size:13px}.seg button.active{background:var(--ink);color:var(--bg)}
+.screen{display:none;padding:20px;max-width:1180px;margin:0 auto}.screen.active{display:block}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.win{border:1px solid var(--border);border-radius:10px;background:var(--panel);overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.titlebar{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--panel2);border-bottom:1px solid var(--border);font-size:13px}
+.titlebar .dots{margin-left:auto;display:flex;gap:14px;color:var(--muted)}
+.grid{display:grid;gap:12px}.g-main{grid-template-columns:1.9fr 1fr}.g-2{grid-template-columns:1fr 1fr}.g-3{grid-template-columns:repeat(3,1fr)}
+.card{border:1px solid var(--border);border-radius:9px;background:var(--panel2);padding:14px}
+.card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.big{font-family:var(--mono);font-size:34px;font-weight:700;line-height:1}.big small{font-size:14px;color:var(--muted);font-weight:400}
+.lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--border);font-size:13px}
+.row:last-child{border:0}.mono{font-family:var(--mono)}.downc{color:var(--down)}.upc{color:var(--up)}
+canvas{width:100%;display:block;background:#070b0f;border-radius:6px;border:1px solid var(--border)}
+body.light canvas{background:#f8fafc}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;border:1px solid var(--border);color:var(--muted)}
+.btn{background:var(--down);color:#04121c;border:0;padding:9px 14px;border-radius:7px;font:inherit;font-weight:600;cursor:pointer}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--border);font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-weight:500;padding:7px 8px;border-bottom:1px solid var(--border)}td{padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono)}
+.traybars{display:flex;flex-direction:column;gap:3px;width:104px;font-family:var(--mono)}.traybars .bar-row{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700}.traybars .track{flex:1;height:7px;border-radius:99px;background:rgba(127,140,155,.35);overflow:hidden}.traybars .fill{height:100%;border-radius:99px}
+.tray{display:flex;gap:16px;flex-wrap:wrap}.trayicon{width:44px;height:44px;border-radius:9px;background:linear-gradient(135deg,#0284c7,#34d399);display:grid;place-items:center;font-family:var(--mono);font-weight:700;color:#fff;font-size:13px}
+.popup{width:360px;border:1px solid var(--border);border-radius:10px;background:var(--panel);box-shadow:0 16px 40px rgba(0,0,0,.4);overflow:hidden}
+.popup header{padding:9px 12px;border-bottom:1px solid var(--border);font-weight:600;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.popup .pi{padding:9px 12px;display:flex;justify-content:space-between;font-size:13px;cursor:pointer}.popup .pi:hover{background:var(--panel2)}
+.popup canvas{border:0;border-radius:0}
+.legend{display:flex;gap:16px;padding:9px 12px;font-size:12px;border-top:1px solid var(--border);flex-wrap:wrap}
+.legend .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-1px}
+.colorrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--border);font-size:13px}
+input[type=color]{width:44px;height:28px;border:1px solid var(--border);border-radius:6px;background:transparent;padding:2px;cursor:pointer}
+.swatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.swatches button{border:1px solid var(--border);background:var(--panel);color:var(--ink);padding:6px 9px;border-radius:6px;cursor:pointer;font:inherit;font-size:12px;display:flex;align-items:center;gap:6px}.swatches i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.switch{width:40px;height:22px;border-radius:99px;background:#33424f;position:relative;flex:none}.switch:after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.switch.on{background:var(--up)}.switch.on:after{left:21px}
+input[type=range]{width:100%}input[type=text],select{background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:7px 9px;font:inherit}
+.note{font-size:13px;color:var(--muted);line-height:1.5}.kbd{font-family:var(--mono);border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:12px}
+@media(max-width:850px){.g-main,.g-2,.g-3{grid-template-columns:1fr}.big{font-size:28px}}
+</style></head><body>
+<header class="topbar">
+ <span class="logo">▣ <b>DU</b> Meter <span style="color:var(--muted);font-weight:400">Clone — Prototypes v0.1</span></span>
+ <nav>
+  <button class="navbtn active" data-screen="main">1 · Main Monitor</button>
+  <button class="navbtn" data-screen="history">2 · History / Usage</button>
+  <button class="navbtn" data-screen="settings">3 · Settings</button>
+  <button class="navbtn" data-screen="tray">4 · Tray &amp; Popup</button>
+  <button class="navbtn" data-screen="perapp">6 · Per-App History</button>
+  <button class="navbtn" data-screen="hover">7 · Hover Card</button>
+  <button class="navbtn" data-screen="cap">8 · Data Cap</button>
+  <button class="navbtn" data-screen="welcome">9 · First Run</button>
+ </nav>
+ <span class="spacer"></span>
+ <div class="seg"><button id="themeDark" class="active">Dark (recommended)</button><button id="themeLight">Classic light</button></div>
+</header>
+
+<!-- 1 MAIN -->
+<section class="screen active" id="main">
+ <h1>Main monitor — live</h1><p class="sub">Primary surface: current rates + live graph at a glance. Tray icon shows the same rates compactly. Simulated data in this prototype; real app polls <span class="mono">NetworkInterface.GetIPStatistics()</span>.</p>
+ <div class="win"><div class="titlebar">▣ DU Meter Clone — Ethernet (Realtek PCIe GbE) <span class="pill">● Live · 1s poll</span><span class="dots"><span>—</span><span>▢</span><span>✕</span></span></div>
+ <div style="padding:16px" class="grid g-main">
+  <div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+    <div class="card"><div class="lbl downc">↓ Download</div><div class="big downc" id="downNow">84.2 <small>Mbps</small></div><div class="mono" style="font-size:12px;color:var(--muted)" id="downBps">10.5 MB/s · session 412.8 GB</div></div>
+    <div class="card"><div class="lbl upc">↑ Upload</div><div class="big upc" id="upNow">12.7 <small>Mbps</small></div><div class="mono" style="font-size:12px;color:var(--muted)" id="upBps">1.6 MB/s · session 38.1 GB</div></div>
+   </div>
+   <div class="card"><h3>Live graph — last 120 seconds · ↓ + ↑ overlaid · 30 points (4s averages)</h3><canvas id="liveChart" width="900" height="240"></canvas>
+    <div style="display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--muted)"><span><i style="color:var(--down)">—</i> Download</span><span><i style="color:var(--up)">—</i> Upload</span><span class="mono">Peak ↓ 940 Mbps · ↑ 142 Mbps</span></div></div>
+   <div class="card" style="margin-top:12px"><h3>Stopwatch / download timer</h3><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="mono" style="font-size:22px">00:04:12</span><button class="btn">Start</button><button class="btn ghost">Reset</button><span class="note">Like original DU Meter: time a download, see elapsed + total transferred in that window.</span></div></div>
+  </div>
+  <div>
+   <div class="card"><h3>Session totals</h3>
+    <div class="row"><span>↓ Downloaded</span><b class="mono downc">412.8 GB</b></div>
+    <div class="row"><span>↑ Uploaded</span><b class="mono upc">38.1 GB</b></div>
+    <div class="row"><span>Total</span><b class="mono">450.9 GB</b></div>
+    <div class="row"><span>Session started</span><span class="mono">09:14:02</span></div>
+    <div class="row"><span>Active interface</span><span class="mono">Ethernet</span></div>
+    <button class="btn ghost" style="width:100%;margin-top:10px">Reset session counters</button></div>
+   <div class="card" style="margin-top:12px"><h3>Interfaces</h3>
+    <div class="row"><span>✓ Ethernet</span><span class="mono downc">84 Mbps</span></div>
+    <div class="row"><span>○ Wi-Fi (inactive)</span><span class="mono">0 Mbps</span></div>
+    <div class="row"><span>○ VPN Tunnel</span><span class="mono">0 Mbps</span></div></div>
+   <div class="card" style="margin-top:12px"><h3>Quick actions</h3>
+    <div style="display:grid;gap:8px"><button class="btn ghost">View history</button><button class="btn ghost">Speed test (planned)</button><button class="btn ghost">Settings…</button></div></div>
+  </div>
+ </div></div>
+</section>
+
+<!-- 2 HISTORY -->
+<section class="screen" id="history">
+ <h1>History &amp; usage</h1><p class="sub">Where did the data go? Daily / weekly / monthly totals, stored locally in SQLite. Export CSV. Range picker is the primary control.</p>
+ <div class="win"><div class="titlebar">▣ DU Meter Clone — History<span class="dots"><span>—</span><span>▢</span><span>✕</span></span></div>
+ <div style="padding:16px">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn">Last 7 days</button><button class="btn ghost">Last 30 days</button><button class="btn ghost">Last 12 months</button><span class="spacer"></span><button class="btn ghost">Export CSV</button><button class="btn ghost">Delete old data…</button></div>
+  <div class="grid g-3" style="margin-bottom:12px">
+   <div class="card"><div class="lbl">Total · 7 days</div><div class="big">1.84 <small>TB</div></div></div>
+   <div class="card"><div class="lbl">Daily average</div><div class="big">263 <small>GB/day</small></div></div>
+   <div class="card"><div class="lbl">Peak day</div><div class="big">512 <small>GB · Dec 20</small></div></div>
+  </div>
+  <div class="card"><h3>Daily traffic — last 14 days (GB)</h3><canvas id="histChart" width="1100" height="260"></canvas></div>
+  <div class="card" style="margin-top:12px"><h3>By day</h3><table><tr><th>Date</th><th>↓ Download</th><th>↑ Upload</th><th>Total</th><th>Peak ↓</th></tr>
+   <tr><td>2026-12-23</td><td class="downc">312.4 GB</td><td class="upc">21.2 GB</td><td>333.6 GB</td><td>940 Mbps</td></tr>
+   <tr><td>2026-12-22</td><td class="downc">188.1 GB</td><td class="upc">14.8 GB</td><td>202.9 GB</td><td>812 Mbps</td></tr>
+   <tr><td>2026-12-21</td><td class="downc">96.3 GB</td><td class="upc">9.1 GB</td><td>105.4 GB</td><td>540 Mbps</td></tr></table></div>
+ </div></div>
+</section>
+
+<!-- 3 SETTINGS -->
+<section class="screen" id="settings">
+ <h1>Settings</h1><p class="sub">Configure surface: progressive disclosure, save states explicit. Mirrors original DU Meter options, minus the clutter.</p>
+ <div class="win"><div class="titlebar">▣ DU Meter Clone — Settings<span class="dots"><span>✕</span></span></div>
+ <div style="padding:16px" class="grid g-2">
+  <div class="card"><h3>General</h3>
+   <div class="row"><span>Start with Windows</span><span class="switch on"></span></div>
+   <div class="row"><span>Minimize to tray on close</span><span class="switch on"></span></div>
+   <div class="row"><span>Poll interval</span><select><option>1 second</option><option>2 seconds</option><option>5 seconds</option></select></div>
+   <div class="row"><span>Active interface</span><select><option>Ethernet (auto-detect)</option><option>Wi-Fi</option><option>All interfaces</option></select></div></div>
+  <div class="card"><h3>Display — graph colors</h3>
+   <div class="colorrow"><span style="flex:1">↓ Download color</span><span class="mono" id="downColorHex">#38bdf8</span><input type="color" id="downColor" value="#38bdf8" aria-label="Download color"></div>
+   <div class="colorrow"><span style="flex:1">↑ Upload color</span><span class="mono" id="upColorHex">#34d399</span><input type="color" id="upColor" value="#34d399" aria-label="Upload color"></div>
+   <p class="note" style="margin:8px 0 0">Applies everywhere at once: main graph, tray popup (last 5 min), and History. Saved locally — no restart needed in the real app.</p>
+   <div class="lbl" style="margin-top:12px">Presets</div>
+   <div class="swatches">
+    <button data-down="#38bdf8" data-up="#34d399"><i style="background:#38bdf8"></i><i style="background:#34d399"></i>Sky / Emerald</button>
+    <button data-down="#fb923c" data-up="#a78bfa"><i style="background:#fb923c"></i><i style="background:#a78bfa"></i>Orange / Violet</button>
+    <button data-down="#f87171" data-up="#60a5fa"><i style="background:#f87171"></i><i style="background:#60a5fa"></i>Red / Blue</button>
+    <button data-down="#facc15" data-up="#4ade80"><i style="background:#facc15"></i><i style="background:#4ade80"></i>Yellow / Green</button>
+   </div>
+   <div class="row" style="margin-top:10px"><span>Theme</span><select><option>Dark</option><option>Classic light</option><option>Follow Windows</option></select></div>
+   <div class="row"><span>Show units as</span><select><option>Mbps / MB/s</option><option>Bytes/s only</option><option>Bits/s only</option></select></div>
+   <div class="row"><span>Graph range</span><select><option>Auto-scale</option><option>100 Mbps</option><option>1 Gbps</option></select></div>
+   <div class="row"><span>Tray icon shows</span><select><option>Download + Upload</option><option>Download only</option><option>Icon only</option></select></div></div>
+  <div class="card"><h3>History &amp; storage</h3>
+   <div class="row"><span>Keep history for</span><select><option>Forever</option><option>12 months</option><option>90 days</option></select></div>
+   <div class="row"><span>Database size</span><span class="mono">4.2 MB</span></div>
+   <div style="margin-top:10px"><label class="lbl">Alert when daily usage exceeds (GB)</label><br><input type="range" min="10" max="1000" value="500" style="margin-top:8px"></div></div>
+  <div class="card"><h3>About</h3><p class="note">DU Meter Clone 0.1.0 · WPF + .NET 8 · Local SQLite history · No account, no cloud, no ads.<br><br>Data stays on this PC. That's the whole point.</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn">Save</button><button class="btn ghost">Cancel</button></div></div>
+ </div></div>
+</section>
+
+<!-- 4 TRAY -->
+<section class="screen" id="tray">
+ <h1>Tray &amp; popup</h1><p class="sub">The always-visible part — most of the day you never open the main window. Hover / click the tray icon for this popup: <b>no menu, no numbers grid — just the last 5 minutes, live.</b></p>
+ <div class="tray">
+  <div class="card"><h3>System tray</h3><div style="display:flex;gap:14px;align-items:center"><span class="traybars"><span class="bar-row downc">↓ <span class="track"><span class="fill" id="trayDownBar" style="display:block;width:84%;background:var(--down)"></span></span> <span id="trayIconDown">84</span></span><span class="bar-row upc">↑ <span class="track"><span class="fill" id="trayUpBar" style="display:block;width:13%;background:var(--up)"></span></span> <span id="trayIconUp">13</span></span></span><p class="note">Dual-bar icon (chosen): bar = magnitude on a fixed scale, arrow + number = direction. Bars update every poll; fill uses the Settings graph colors.<br>Hover tooltip: full rates + session totals.<br>Click opens the 5-min graph popup.<br>Double-click opens main window.</p></div></div>
+  <div class="popup" id="trayPopup"><header><span>Last 5 minutes</span><span class="pill" id="trayLive">● Live</span></header>
+   <canvas id="trayChart" width="720" height="220" style="height:220px"></canvas>
+   <div class="legend"><span><i class="dot" id="downDot" style="background:var(--down)"></i>↓ Download <b class="mono" id="trayDown">—</b></span><span><i class="dot" id="upDot" style="background:var(--up)"></i>↑ Upload <b class="mono" id="trayUp">—</b></span><span style="margin-left:auto;color:var(--muted)">-5:00 &nbsp;→&nbsp; now</span></div>
+  </div>
+  <div class="card"><h3>How it behaves</h3><p class="note">Graph auto-scrolls every 5s; left edge is always 5:00 ago. ↓ and ↑ are overlaid on the same chart (60 points = 5s averages, not 300 raw seconds) so it reads as a trend, not noise.<br>Download and upload use the <b>Settings → Graph colors</b> — change them there and this redraws instantly.<br>Popup closes on click-away. No text, no buttons — it's a glance, not a window.</p><p class="note"><span class="kbd">Ctrl+Alt+D</span> toggle main window · <span class="kbd">Ctrl+R</span> reset counters</p></div>
+ </div>
+</section>
+
+<!-- 6 PER-APP -->
+<section class="screen" id="perapp">
+ <h1>Per-app history</h1><p class="sub">DU Meter 10's headline feature: every app counted hourly, even with the window closed. Click a row to drill into its hours. In the real app this is process → live TCP/UDP connections, sampled every few seconds.</p>
+ <div class="win"><div class="titlebar">▣ DU Meter Clone — History · Per-app<span class="pill">Last 7 days</span><span class="dots"><span>—</span><span>▢</span><span>✕</span></span></div>
+ <div style="padding:16px">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn">Last 7 days</button><button class="btn ghost">Today</button><button class="btn ghost">Last 30 days</button><button class="btn ghost">Pick a day…</button><span class="spacer"></span><span class="note">Recorded hourly, locally. Short-lived apps (5s) still counted.</span></div>
+  <div class="grid g-main">
+   <div class="card"><h3>Top apps — last 7 days</h3><table><thead><tr><th>App</th><th>↓</th><th>↑</th><th>Total</th><th>Share</th></tr></thead><tbody id="appRows"></tbody></table>
+   <p class="note" style="margin-top:10px">Unknown / system traffic lumped as “System &amp; other” — LAN vs Internet classified by destination, not just interface (the 10.0 accuracy fix).</p></div>
+   <div class="card"><h3 id="appDetailTitle">Chrome — hourly, today</h3><div class="row"><span>↓ Today</span><b class="mono downc" id="appDown">—</b></div><div class="row"><span>↑ Today</span><b class="mono upc" id="appUp">—</b></div><div class="row"><span>Peak hour</span><b class="mono" id="appPeak">—</b></div><canvas id="appChart" width="520" height="240" style="margin-top:10px"></canvas><p class="note">Hourly buckets only — no packet contents, no per-site tracking. Just “which app, how much, when.”</p></div>
+  </div>
+ </div></div>
+</section>
+
+<!-- 7 HOVER -->
+<section class="screen" id="hover">
+ <h1>Hover card</h1><p class="sub">Hover (not click) the tray icon: who's using the network right now, what you've used, and whether you're on track for your cap. Click still opens the pure 5-min graph.</p>
+ <div class="card" style="max-width:640px;margin:0 auto;text-align:center">
+  <p class="note">Hover the tray icon below — or click it in this prototype.</p>
+  <div style="position:relative;display:inline-block;margin:20px auto 0">
+   <div id="hoverCard" class="popup" style="width:340px;text-align:left;position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);display:none">
+    <header><span>Right now</span><span class="pill">● Live</span></header>
+    <div style="padding:12px">
+     <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0"><span>↓ <b class="mono downc" id="hcDown">84.2 Mbps</b></span><span>↑ <b class="mono upc" id="hcUp">12.7 Mbps</b></span></div>
+     <div class="lbl" style="margin:8px 0 4px">Using the network now</div>
+     <div class="row"><span>⬢ Chrome</span><b class="mono downc">61.3 Mbps</b></div>
+     <div class="row"><span>⬢ Steam</span><b class="mono downc">18.9 Mbps</b></div>
+     <div class="row"><span>⬢ Windows Update</span><b class="mono upc">3.1 Mbps</b></div>
+     <div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:12px"><span class="lbl">Data cap · 1 TB / month</span><b class="mono" id="hcCapPct">412 GB · 41%</b></div><div style="height:8px;border-radius:99px;background:var(--border);overflow:hidden;margin-top:6px"><div id="hcCapBar" style="height:100%;width:41%;background:var(--up)"></div></div><p class="note" style="margin:6px 0 0" id="hcCapMsg">✓ On track — projected 812 GB by Jan 1.</p></div>
+    </div>
+   </div>
+   <div style="background:#1a1a1e;border:1px solid var(--border);border-radius:10px;padding:14px 22px;display:flex;gap:22px;align-items:center;color:#e6edf3;font-size:13px"><span>▣ Start</span><span style="opacity:.6">Explorer &nbsp; Chrome &nbsp; Steam</span><span id="trayHoverIcon" class="traybars" style="cursor:pointer" title="Hover me"><span class="bar-row downc">↓ <span class="track"><span class="fill" style="display:block;width:84%;background:var(--down)"></span></span> <span id="trayHoverDown">84</span></span><span class="bar-row upc">↑ <span class="track"><span class="fill" style="display:block;width:13%;background:var(--up)"></span></span> <span id="trayHoverUp">13</span></span></span><span style="margin-left:auto" class="mono">12:24 PM</span></div>
+  </div>
+  <p class="note" style="margin-top:16px">Taskbar strip is a mock. In the app this floats above the real taskbar, follows the icon, and disappears on mouse-out. No window chrome, no buttons.</p>
+ </div>
+</section>
+
+<!-- 8 CAP -->
+<section class="screen" id="cap">
+ <h1>Data cap</h1><p class="sub">Set a monthly (or daily) limit. The app projects whether you'll make it and acts at the limit. Try dragging the cap — the projection updates live.</p>
+ <div class="win"><div class="titlebar">▣ DU Meter Clone — Data cap<span class="dots"><span>✕</span></span></div>
+ <div style="padding:16px" class="grid g-main">
+  <div>
+   <div class="card"><h3>Usage vs cap — December</h3><canvas id="capChart" width="900" height="260"></canvas>
+   <div style="display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--muted)"><span><i style="color:var(--down)">—</i> Used so far (412 GB)</span><span><i style="color:var(--warn)">— —</i> Projected (pace)</span><span><i style="color:var(--danger)">━</i> Cap</span></div></div>
+   <div class="card" style="margin-top:12px"><h3>Verdict</h3><div id="capVerdict" class="big" style="font-size:24px;color:var(--up)">On track ✓</div><p class="note" id="capVerdictText">Projected 812 GB of 1 TB by Jan 1 (day 24 of 31). At your current pace you have ~188 GB of headroom.</p></div>
+  </div>
+  <div>
+   <div class="card"><h3>Configure</h3>
+    <label class="lbl">Monthly cap: <b class="mono" id="capVal">1000 GB</b></label><input type="range" id="capRange" min="50" max="3000" step="50" value="1000" style="margin:10px 0">
+    <div class="row"><span>Period</span><select><option>Calendar month</option><option>Rolling 30 days</option><option>Daily</option></select></div>
+    <div class="lbl" style="margin-top:10px">At the cap</div>
+    <label style="display:block;padding:6px 0;font-size:13px"><input type="checkbox" checked> Notify me (with countdown, fires sooner in 10.1)</label>
+    <label style="display:block;padding:6px 0;font-size:13px"><input type="checkbox"> Disconnect the network</label>
+    <label style="display:block;padding:6px 0;font-size:13px"><input type="checkbox"> Pause / throttle (planned)</label>
+    <label style="display:block;padding:6px 0;font-size:13px"><input type="checkbox"> Shut down the computer</label>
+    <div class="row" style="margin-top:8px"><span>Warn at</span><select><option>90% of cap</option><option>80% of cap</option><option>50% of cap</option></select></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn">Save</button><button class="btn ghost">Reset counters…</button></div></div>
+   <div class="card" style="margin-top:12px"><h3>Why this matters</h3><p class="note">Unlimited fibre? Set it high and ignore it. Capped plan, holiday hotspot, or a kid streaming 4K all day? This is the “don't get charged / cut off” alarm — and the hover card shows on-track status at a glance.</p></div>
+  </div>
+ </div></div>
+</section>
+
+<!-- 5 WELCOME -->
+<section class="screen" id="welcome">
+ <h1>First run</h1><p class="sub">One screen, no account. Pick interface, pick theme, done.</p>
+ <div style="max-width:520px;margin:0 auto"><div class="win"><div style="padding:28px">
+  <h1 style="font-size:26px">Welcome to DU Meter Clone</h1><p class="sub">See exactly how much of your connection you're using — live, and over time. Everything stays local.</p>
+  <div class="card" style="margin-bottom:12px"><h3>1 · Monitor which connection?</h3><label style="display:block;padding:6px 0"><input type="radio" checked> Ethernet — Realtek PCIe GbE (detected)</label><label style="display:block;padding:6px 0"><input type="radio"> Wi-Fi — Intel Wi-Fi 6</label><label style="display:block;padding:6px 0"><input type="radio"> Auto-detect (recommended)</label></div>
+  <div class="card" style="margin-bottom:16px"><h3>2 · Appearance</h3><label style="display:block;padding:6px 0"><input type="radio" checked> Dark</label><label style="display:block;padding:6px 0"><input type="radio"> Classic light</label></div>
+  <button class="btn" style="width:100%;padding:12px">Start monitoring →</button>
+  <p class="note" style="text-align:center;margin-top:10px">Start with Windows ✓ · No sign-up · Uninstall removes everything</p>
+ </div></div></div>
+</section>
+
+<script>
+document.querySelectorAll('.navbtn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.navbtn').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.screen).classList.add('active');if(b.dataset.screen==='history')drawHist();if(b.dataset.screen==='perapp')renderAppDetail();if(b.dataset.screen==='cap')drawCap(+$('capRange').value);});
+const setTheme=l=>{document.body.classList.toggle('light',l);document.getElementById('themeDark').classList.toggle('active',!l);document.getElementById('themeLight').classList.toggle('active',l);drawLive();};
+document.getElementById('themeDark').onclick=()=>setTheme(false);document.getElementById('themeLight').onclick=()=>setTheme(true);
+/* Overlay, downsampled: main = 30 pts (4s avg, 120s window); tray = 60 pts (5s avg, 300s window). Numbers still tick every 1s. */
+function smoothSeries(n,lo,hi,start,step){let v=start;const a=[];for(let i=0;i<n;i++){v=Math.min(hi,Math.max(lo,v+(Math.random()-.5)*step));a.push(v);}return a;}
+const hist={down:smoothSeries(30,5,95,55,5),up:smoothSeries(30,1,19,9,1.5)};
+const trayHist={down:smoothSeries(60,5,95,55,5),up:smoothSeries(60,1,19,9,1.5)};
+const $=id=>document.getElementById(id);
+let colors={down:localStorage.getItem('dm-down')||'#38bdf8',up:localStorage.getItem('dm-up')||'#34d399'};
+function applyColors(){document.documentElement.style.setProperty('--down',colors.down);document.documentElement.style.setProperty('--up',colors.up);
+ const dc=$('downColor'),uc=$('upColor');if(dc){dc.value=colors.down;$('downColorHex').textContent=colors.down.toUpperCase();}if(uc){uc.value=colors.up;$('upColorHex').textContent=colors.up.toUpperCase();}
+ const dd=$('downDot'),ud=$('upDot');if(dd)dd.style.background=colors.down;if(ud)ud.style.background=colors.up;
+ localStorage.setItem('dm-down',colors.down);localStorage.setItem('dm-up',colors.up);drawLive();drawTray();drawHist();}
+function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+function drawSeries(x,W,H,arr,color,fill){x.beginPath();x.strokeStyle=color;x.lineWidth=2.5;arr.forEach((v,i)=>{const px=i/(arr.length-1)*W,py=H-8-(v/100)*(H-20);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+ if(fill){x.lineTo(W,H);x.lineTo(0,H);x.closePath();const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,hexA(color,.28));g.addColorStop(1,hexA(color,0));x.fillStyle=g;x.fill();}}
+function grid(x,W,H){x.strokeStyle=document.body.classList.contains('light')?'#d5dde4':'#24313d';for(let g=0;g<=4;g++){x.beginPath();x.moveTo(0,H*g/4);x.lineTo(W,H*g/4);x.stroke();}}
+function drawLive(){const c=$('liveChart');if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);grid(x,c.width,c.height);drawSeries(x,c.width,c.height,hist.down,colors.down,true);drawSeries(x,c.width,c.height,hist.up,colors.up,false);}
+function drawTray(){const c=$('trayChart');if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);grid(x,c.width,c.height);
+ /* 1-min time ticks: 5 segments = 300s */
+ x.fillStyle=document.body.classList.contains('light')?'#5d6f7e':'#8b9aa8';x.font='11px Consolas';['-5:00','-4:00','-3:00','-2:00','-1:00','now'].forEach((t,i)=>x.fillText(t,(i/5)*c.width+3,c.height-2));
+ drawSeries(x,c.width,c.height,trayHist.down,colors.down,true);drawSeries(x,c.width,c.height,trayHist.up,colors.up,false);
+ const d=$('trayDown'),u=$('trayUp');if(d){d.textContent=trayHist.down.at(-1).toFixed(1)+' Mbps';d.style.color=colors.down;}if(u){u.textContent=trayHist.up.at(-1).toFixed(1)+' Mbps';u.style.color=colors.up;}}
+const accMain={n:0,d:0,u:0},accTray={n:0,d:0,u:0};
+function feed(acc,buf,secs,cap,d,u,onFlush){acc.d+=d;acc.u+=u;acc.n++;if(acc.n<secs)return;buf.down.push(acc.d/acc.n);buf.up.push(acc.u/acc.n);if(buf.down.length>cap){buf.down.shift();buf.up.shift();}acc.n=acc.d=acc.u=0;onFlush();}
+setInterval(()=>{const d=40+Math.random()*60,u=3+Math.random()*16;
+ $('downNow').innerHTML=d.toFixed(1)+' <small>Mbps</small>';$('upNow').innerHTML=u.toFixed(1)+' <small>Mbps</small>';$('downBps').textContent=(d/8).toFixed(1)+' MB/s · session 412.8 GB';$('upBps').textContent=(u/8).toFixed(1)+' MB/s · session 38.1 GB';
+ const td=$('trayDown'),tu=$('trayUp');if(td){td.textContent=d.toFixed(1)+' Mbps';td.style.color=colors.down;}if(tu){tu.textContent=u.toFixed(1)+' Mbps';tu.style.color=colors.up;}
+ const db=$('trayDownBar'),ub=$('trayUpBar');if(db){db.style.width=Math.min(100,d)+'%';ub.style.width=Math.min(100,u)+'%';$('trayIconDown').textContent=Math.round(d);$('trayIconUp').textContent=Math.round(u);}const hd=$('trayHoverDown');if(hd){hd.textContent=Math.round(d);$('trayHoverUp').textContent=Math.round(u);}
+ feed(accMain,hist,4,30,d,u,drawLive);feed(accTray,trayHist,5,60,d,u,drawTray);},1000);
+function drawHist(){const c=$('histChart');if(!c)return;const x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);const data=[96,210,140,330,180,90,420,260,150,310,510,120,200,334];const bw=W/data.length*.55;data.forEach((v,i)=>{const h=v/550*(H-30);x.fillStyle=colors.down;x.fillRect(i*W/data.length+W/data.length*.22,H-20-h,bw,h);x.fillStyle=colors.up;x.fillRect(i*W/data.length+W/data.length*.22,H-20-h*.12,bw,h*.12);x.fillStyle=document.body.classList.contains('light')?'#5d6f7e':'#8b9aa8';x.font='11px Consolas';x.fillText('Dec '+(10+i),i*W/data.length+8,H-6);});}
+$('downColor').addEventListener('input',e=>{colors.down=e.target.value;applyColors();});
+$('upColor').addEventListener('input',e=>{colors.up=e.target.value;applyColors();});
+document.querySelectorAll('.swatches button').forEach(b=>b.onclick=()=>{colors.down=b.dataset.down;colors.up=b.dataset.up;applyColors();});
+applyColors();
+/* --- Per-app --- */
+const APPS=[{name:'Chrome',proc:'chrome.exe',icon:'⬢',down:842,up:61,hours:[2,1,0,0,1,4,12,38,61,44,22,18,31,42,28,9,6,14,22,48,67,52,39,21]},{name:'Steam',proc:'steam.exe',icon:'⬢',down:512,up:18,hours:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,44,88,121,96,54,12]},{name:'Windows Update',proc:'svchost.exe',icon:'⬢',down:188,up:4,hours:[0,0,0,0,0,0,0,8,12,4,0,0,0,0,0,0,0,0,0,0,6,9,18,2]},{name:'Discord',proc:'Discord.exe',icon:'⬢',down:44,up:38,hours:[0,0,0,0,0,0,1,2,1,0,0,1,2,3,2,1,3,5,8,11,9,7,4,1]},{name:'System & other',proc:'—',icon:'⬢',down:96,up:22,hours:[3,2,2,2,2,2,3,4,5,4,3,3,4,5,4,3,3,4,5,6,5,4,4,3]}];
+let selApp=APPS[0];
+function renderApps(){const total=APPS.reduce((s,a)=>s+a.down+a.up,0);$('appRows').innerHTML=APPS.map((a,i)=>`<tr data-i="${i}" style="cursor:pointer;${i===APPS.indexOf(selApp)?'background:var(--panel)':''}"><td>${a.icon} ${a.name} <span style="color:var(--muted);font-family:var(--sans);font-size:11px">${a.proc}</span></td><td class="downc">${a.down} GB</td><td class="upc">${a.up} GB</td><td>${a.down+a.up} GB</td><td>${Math.round((a.down+a.up)/total*100)}%</td></tr>`).join('');document.querySelectorAll('#appRows tr').forEach(r=>r.onclick=()=>{selApp=APPS[+r.dataset.i];renderApps();renderAppDetail();});}
+function renderAppDetail(){$('appDetailTitle').textContent=selApp.name+' — hourly, today';const todayDown=selApp.hours.reduce((s,v)=>s+v,0);$('appDown').textContent=todayDown+' GB';$('appUp').textContent=Math.round(todayDown*selApp.up/selApp.down)+' GB';const peak=Math.max(...selApp.hours);$('appPeak').textContent=selApp.hours.indexOf(peak)+':00 ('+peak+' GB)';const c=$('appChart');if(!c)return;const x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);const bw=W/24*.6;selApp.hours.forEach((v,i)=>{const h=v/130*(H-28);x.fillStyle=colors.down;x.fillRect(i*W/24+W/24*.2,H-18-h,bw,h);if(i%3===0){x.fillStyle=document.body.classList.contains('light')?'#5d6f7e':'#8b9aa8';x.font='11px Consolas';x.fillText(i+':00',i*W/24+2,H-4);}});}
+renderApps();renderAppDetail();
+/* --- Hover card --- */
+const hc=$('hoverCard'),hi=$('trayHoverIcon');const showHc=()=>hc.style.display='block',hideHc=()=>hc.style.display='none';hi.addEventListener('mouseenter',showHc);hi.addEventListener('mouseleave',()=>setTimeout(()=>{if(!hi.matches(':hover'))hideHc();},150));hi.addEventListener('click',()=>hc.style.display=hc.style.display==='block'?'none':'block');
+/* --- Data cap: 412 GB used on day 24 of 31 -> projected 412*31/24 = 532 GB at pace --- */
+const USED=412,DAY=24,DAYS=31,PROJECTED=Math.round(USED*DAYS/DAY);
+function drawCap(cap){const c=$('capChart');if(!c)return;const x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);const max=Math.max(cap,PROJECTED)*1.15,px=d=>d/DAYS*W,py=v=>H-24-(v/max)*(H-44);grid(x,W,H);
+ /* used-so-far area (0..DAY) */x.beginPath();x.moveTo(0,H-24);x.lineTo(px(DAY),py(USED));x.lineTo(px(DAY),H-24);x.closePath();const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,hexA(colors.down,.3));g.addColorStop(1,hexA(colors.down,0));x.fillStyle=g;x.fill();
+ /* projected dashed (DAY..DAYS) */x.beginPath();x.moveTo(px(DAY),py(USED));x.lineTo(px(DAYS),py(PROJECTED));x.strokeStyle='#fbbf24';x.setLineDash([7,6]);x.lineWidth=2.5;x.stroke();x.setLineDash([]);
+ /* cap line */x.beginPath();x.moveTo(0,py(cap));x.lineTo(W,py(cap));x.strokeStyle='#f87171';x.lineWidth=2.5;x.stroke();
+ x.fillStyle=document.body.classList.contains('light')?'#5d6f7e':'#8b9aa8';x.font='12px Consolas';x.fillText('Dec 1',4,H-6);x.fillText('Today (day 24)',px(DAY)-30,H-6);x.fillText('Jan 1',W-44,H-6);x.fillText('Cap '+cap+' GB',6,py(cap)-8);x.fillText('Projected '+PROJECTED+' GB',px(DAY)+8,py(USED)-10);
+ const ok=PROJECTED<=cap;const v=$('capVerdict');v.textContent=ok?'On track ✓':'Over by '+(PROJECTED-cap)+' GB ⚠';v.style.color=ok?'var(--up)':'var(--warn)';$('capVerdictText').textContent=`Projected ${PROJECTED} GB of ${cap} GB by Jan 1 (day 24 of 31). At your current pace you have ${Math.abs(cap-PROJECTED)} GB of ${ok?'headroom':'extra to trim'}.`;
+ $('hcCapPct').textContent=`${USED} GB · ${Math.round(USED/cap*100)}%`;const bar=$('hcCapBar');bar.style.width=Math.min(100,USED/cap*100)+'%';bar.style.background=ok?'var(--up)':'var(--warn)';$('hcCapMsg').textContent=ok?`✓ On track — projected ${PROJECTED} GB by Jan 1.`:`⚠ Projected ${PROJECTED} GB — over the ${cap} GB cap.`;}
+$('capRange').addEventListener('input',e=>{$('capVal').textContent=+e.target.value+' GB';drawCap(+e.target.value);});
+drawCap(1000);
+document.querySelectorAll('.switch').forEach(s=>s.onclick=()=>s.classList.toggle('on'));
+</script></body></html>

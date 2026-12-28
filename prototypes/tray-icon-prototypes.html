@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DU Meter Clone — Tray Icon Prototypes</title>
+<style>
+:root{--bg:#0b0f14;--panel:#11181f;--panel2:#161f28;--border:#24313d;--ink:#e6edf3;--muted:#8b9aa8;--down:#38bdf8;--up:#34d399;--mono:'Cascadia Code','JetBrains Mono',Consolas,monospace;--sans:'Segoe UI',system-ui,sans-serif}
+body.light{--bg:#eef1f4;--panel:#fff;--panel2:#f4f6f8;--border:#d5dde4;--ink:#18222b;--muted:#5d6f7e;--down:#0284c7;--up:#059669}
+*{box-sizing:border-box}body{margin:0;font-family:var(--sans);background:var(--bg);color:var(--ink)}
+.topbar{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.logo{font-weight:700}.logo b{color:var(--down)}
+.seg{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}.seg button{border:0;background:var(--panel2);color:var(--ink);padding:7px 11px;cursor:pointer;font:inherit;font-size:13px}.seg button.active{background:var(--ink);color:var(--bg)}
+main{max-width:1180px;margin:0 auto;padding:22px 18px}
+h1{font-size:22px;margin:0 0 6px}.sub{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 20px;max-width:820px}
+.card{border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:18px;margin-bottom:18px}
+.card h2{margin:0;font-size:18px}.card h2 span{color:var(--muted);font-weight:400;font-size:13px}
+.card p{color:var(--muted);font-size:13px;line-height:1.55;margin:8px 0 0}
+.proscons{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.proscons div{flex:1;min-width:220px}.proscons h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.taskbar{border-radius:10px;padding:10px 16px;display:flex;align-items:center;gap:18px;margin:14px 0 10px;overflow:hidden;min-height:56px}
+.taskbar.dark{background:#1a1a1e;color:#e6edf3;border:1px solid #333}.taskbar.light{background:#f3f3f3;color:#1a1a1a;border:1px solid #ccc}
+.taskbar .apps{opacity:.55;font-size:13px;white-space:nowrap}.taskbar .clock{margin-left:auto;font-size:13px;white-space:nowrap}
+.zoomlabel{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 8px}
+.zoomrow{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap}
+/* --- Variant components (real taskbar size ~ 40-90px wide, zoomed via transform scale on a copy) --- */
+.v{display:inline-flex;align-items:center;font-family:var(--mono);user-select:none;flex:none}
+.v1{display:flex;flex-direction:column;gap:2px}.v1 .pill{padding:2px 6px;border-radius:5px;font-size:11px;font-weight:700;line-height:1.2;display:flex;gap:4px;align-items:center;min-width:62px;justify-content:center}
+.v1 .d{background:var(--down);color:#04121c}.v1 .u{background:var(--up);color:#04121c}
+.v2{display:flex;flex-direction:column;gap:3px;width:104px}.v2 .bar-row{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700}.v2 .track{flex:1;height:7px;border-radius:99px;background:rgba(127,140,155,.35);overflow:hidden}.v2 .fill{height:100%;border-radius:99px}.v2 .d{color:var(--down)}.v2 .u{color:var(--up)}
+.v3{display:flex;border-radius:8px;overflow:hidden;border:1px solid rgba(127,140,155,.4);font-weight:700}.v3 .cell{padding:5px 8px;text-align:center;line-height:1.1}.v3 .d{background:var(--down);color:#04121c}.v3 .u{background:var(--up);color:#04121c}.v3 .arrow{font-size:15px;display:block}.v3 .num{font-size:14px}
+.v4{display:flex;align-items:center;gap:8px}.v4 canvas{border-radius:6px;border:1px solid rgba(127,140,155,.45);background:#0b0f14}.v4 .nums{font-size:12px;font-weight:700;line-height:1.35}.v4 .d{color:var(--down)}.v4 .u{color:var(--up)}
+.v5{display:flex;gap:6px;font-weight:700;font-size:13px}.v5 .chip{padding:4px 8px;border-radius:6px;display:flex;gap:5px;align-items:center;border:1px solid}.v5 .d{color:var(--down);border-color:var(--down);background:color-mix(in srgb,var(--down) 14%, transparent)}.v5 .u{color:var(--up);border-color:var(--up);background:color-mix(in srgb,var(--up) 14%, transparent)}
+.zoom{transform-origin:top left;pointer-events:none}
+.badge{display:inline-block;font-size:11px;border:1px solid var(--border);border-radius:99px;padding:3px 9px;color:var(--muted);margin-left:10px;vertical-align:middle}
+@media(max-width:700px){.taskbar .apps{display:none}}
+</style></head><body>
+<header class="topbar"><span class="logo">▣ <b>DU</b> Meter — Tray Icon Prototypes</span><span class="spacer" style="flex:1"></span>
+<div class="seg"><button id="tbDark" class="active">Dark taskbar</button><button id="tbLight">Light taskbar</button></div>
+<div class="seg"><button id="pageDark" class="active">Dark page</button><button id="pageLight">Light page</button></div></header>
+<main>
+<h1>5 tray icons, one job: ↓ vs ↑ at a glance</h1>
+<p class="sub">All five are live (numbers tick every second) and use your Settings graph colors — change them there and these follow. Each is shown <b>at real taskbar size</b> first, then zoomed 3×. The question is which one survives being small, bright, and 40px wide next to the clock.</p>
+
+<!-- 1 -->
+<section class="card"><h2>1 · Stacked colour pills <span class="badge">closest to current</span></h2>
+<p>Two solid chips, one above the other. Colour + arrow + number, no icon to decode. This is what DU Meter 10.1 does on small taskbars.</p>
+<div class="taskbar dark"><span class="apps">▣ Start &nbsp; Explorer &nbsp; Chrome &nbsp; Steam</span><span class="v v1"><span class="pill d">↓ <span data-down>84</span></span><span class="pill u">↑ <span data-up>13</span></span></span><span class="clock">12:24 PM</span></div>
+<div class="zoomlabel">Zoomed 3×</div><div class="zoomrow"><span class="v v1 zoom" style="transform:scale(3);margin-right:120px"><span class="pill d">↓ <span data-down>84</span></span><span class="pill u">↑ <span data-up>13</span></span></span></div>
+<div class="proscons"><div><h4>Works when</h4>Small taskbar, you mostly care “is something big happening?”</div><div><h4>Fails when</h4>Numbers alone don’t say whether 84 is big — no sense of scale or trend.</div></div></section>
+
+<!-- 2 -->
+<section class="card"><h2>2 · Dual bars <span class="badge">my lean</span></h2>
+<p>Each metric gets a bar filled against a fixed scale (0–100 Mbps, or your graph-range setting). At a glance you see <i>how much</i> as well as which direction — a full download bar with a near-empty upload bar reads instantly.</p>
+<div class="taskbar dark"><span class="apps">▣ Start &nbsp; Explorer &nbsp; Chrome &nbsp; Steam</span><span class="v v2"><span class="bar-row d">↓ <span class="track"><span class="fill" data-downbar style="display:block;width:84%;background:var(--down)"></span></span> <span data-down>84</span></span><span class="bar-row u">↑ <span class="track"><span class="fill" data-upbar style="display:block;width:13%;background:var(--up)"></span></span> <span data-up>13</span></span></span><span class="clock">12:24 PM</span></div>
+<div class="zoomlabel">Zoomed 3×</div><div class="zoomrow"><span class="v v2 zoom" style="transform:scale(3);margin-right:280px"><span class="bar-row d">↓ <span class="track"><span class="fill" data-downbar style="display:block;width:84%;background:var(--down)"></span></span> <span data-down>84</span></span><span class="bar-row u">↑ <span class="track"><span class="fill" data-upbar style="display:block;width:13%;background:var(--up)"></span></span> <span data-up>13</span></span></span></div>
+<div class="proscons"><div><h4>Works when</h4>Comparing magnitudes, spotting saturation, catching a backup hogging upload.</div><div><h4>Fails when</h4>Needs ~110px — too wide on a tiny taskbar. Scale must be obvious or “full” is meaningless.</div></div></section>
+
+<!-- 3 -->
+<section class="card"><h2>3 · Split icon, big arrows</h2>
+<p>No text labels at all. A two-cell icon: left cell = big ↓, right cell = big ↑, number under each arrow. The arrow shape itself is the label.</p>
+<div class="taskbar dark"><span class="apps">▣ Start &nbsp; Explorer &nbsp; Chrome &nbsp; Steam</span><span class="v v3"><span class="cell d"><span class="arrow">↓</span><span class="num" data-down>84</span></span><span class="cell u"><span class="arrow">↑</span><span class="num" data-up>13</span></span></span><span class="clock">12:24 PM</span></div>
+<div class="zoomlabel">Zoomed 3×</div><div class="zoomrow"><span class="v v3 zoom" style="transform:scale(3);margin-right:120px"><span class="cell d"><span class="arrow">↓</span><span class="num" data-down>84</span></span><span class="cell u"><span class="arrow">↑</span><span class="num" data-up>13</span></span></span></div>
+<div class="proscons"><div><h4>Works when</h4>Tiny taskbar, icon-only mode, glance from across the room.</div><div><h4>Fails when</h4>Arrow alone can read as “up/down trend”, not upload/download. Units are implicit — needs the hover card to spell it out.</div></div></section>
+
+<!-- 4 -->
+<section class="card"><h2>4 · Mini-graph + numbers</h2>
+<p>The icon <i>is</i> the last-5-minutes graph (downsampled, same as the popup), with the current rates beside it. The only option that shows trend in the taskbar itself.</p>
+<div class="taskbar dark"><span class="apps">▣ Start &nbsp; Explorer &nbsp; Chrome &nbsp; Steam</span><span class="v v4"><canvas class="mini" width="72" height="28"></canvas><span class="nums"><span class="d">↓ <span data-down>84</span></span><br><span class="u">↑ <span data-up>13</span></span></span></span><span class="clock">12:24 PM</span></div>
+<div class="zoomlabel">Zoomed 3×</div><div class="zoomrow"><span class="v v4 zoom" style="transform:scale(3);margin-right:200px"><canvas class="mini" width="72" height="28"></canvas><span class="nums"><span class="d">↓ <span data-down>84</span></span><br><span class="u">↑ <span data-up>13</span></span></span></span></div>
+<div class="proscons"><div><h4>Works when</h4>You want “was it like this a minute ago?” without opening anything.</div><div><h4>Fails when</h4>At 72px the two lines blur together — upload is nearly invisible on the shared scale. Busy, and the hardest to render cleanly in WPF.</div></div></section>
+
+<!-- 5 -->
+<section class="card"><h2>5 · Plain text chips</h2>
+<p>Drop the icon entirely. Two bordered text chips, coloured only by text/border, with the unit spelled out. Maximum legibility, minimum decoration — the “developer utility” look.</p>
+<div class="taskbar dark"><span class="apps">▣ Start &nbsp; Explorer &nbsp; Chrome &nbsp; Steam</span><span class="v v5"><span class="chip d">↓ <span data-down>84</span> Mbps</span><span class="chip u">↑ <span data-up>13</span> Mbps</span></span><span class="clock">12:24 PM</span></div>
+<div class="zoomlabel">Zoomed 3×</div><div class="zoomrow"><span class="v v5 zoom" style="transform:scale(3);margin-right:280px"><span class="chip d">↓ <span data-down>84</span> Mbps</span><span class="chip u">↑ <span data-up>13</span> Mbps</span></span></div>
+<div class="proscons"><div><h4>Works when</h4>Units matter, colours are muted, or you run a light taskbar (chips stay readable).</div><div><h4>Fails when</h4>Widest of all — “Mbps” eats ~30px per chip. Feels like a text file, not an app.</div></div></section>
+
+<p class="sub">My lean is <b>2 (dual bars)</b> at normal size, falling back to <b>1 (stacked pills)</b> when the taskbar is small — which is exactly the 10.1 behaviour. But pick by the small-size row, that's the one you'll actually live with.</p>
+</main>
+<script>
+const $=s=>document.querySelectorAll(s);
+let colors={down:localStorage.getItem('dm-down')||'#38bdf8',up:localStorage.getItem('dm-up')||'#34d399'};
+document.documentElement.style.setProperty('--down',colors.down);document.documentElement.style.setProperty('--up',colors.up);
+const buf={down:[],up:[]};let v=55;for(let i=0;i<40;i++){v=Math.min(95,Math.max(5,v+(Math.random()-.5)*5));buf.down.push(v);}
+v=9;for(let i=0;i<40;i++){v=Math.min(19,Math.max(1,v+(Math.random()-.5)*1.5));buf.up.push(v);}
+function drawMini(c){const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);const plot=(a,col)=>{x.beginPath();x.strokeStyle=col;x.lineWidth=1.5;a.forEach((val,i)=>{const px=i/(a.length-1)*c.width,py=c.height-2-(val/100)*(c.height-4);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();};plot(buf.down,colors.down);plot(buf.up,colors.up);}
+setInterval(()=>{const d=Math.round(40+Math.random()*60),u=Math.round(3+Math.random()*16);buf.down.push(d);buf.up.push(u);buf.down.shift();buf.up.shift();
+ $('[data-down]').forEach(e=>e.textContent=d);$('[data-up]').forEach(e=>e.textContent=u);
+ $('[data-downbar]').forEach(e=>e.style.width=Math.min(100,d)+'%');$('[data-upbar]').forEach(e=>e.style.width=Math.min(100,u)+'%');
+ document.querySelectorAll('.mini').forEach(drawMini);},1000);
+document.querySelectorAll('.mini').forEach(drawMini);
+const setTb=l=>{document.querySelectorAll('.taskbar').forEach(t=>t.className='taskbar '+(l?'light':'dark'));document.getElementById('tbDark').classList.toggle('active',!l);document.getElementById('tbLight').classList.toggle('active',l);};
+document.getElementById('tbDark').onclick=()=>setTb(false);document.getElementById('tbLight').onclick=()=>setTb(true);
+const setPage=l=>{document.body.classList.toggle('light',l);document.getElementById('pageDark').classList.toggle('active',!l);document.getElementById('pageLight').classList.toggle('active',l);};
+document.getElementById('pageDark').onclick=()=>setPage(false);document.getElementById('pageLight').onclick=()=>setPage(true);
+</script></body></html>
