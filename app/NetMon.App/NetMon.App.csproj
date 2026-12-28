@@ -11,6 +11,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Keep in sync with the default MyAppVersion in NetMon.iss. -->
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
 </Project>
