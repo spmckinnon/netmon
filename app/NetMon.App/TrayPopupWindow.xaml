@@ -4,21 +4,59 @@
         xmlns:local="clr-namespace:NetMon.App"
         Title="NetMon"
         Width="440" Height="380"
-        WindowStyle="None" ResizeMode="NoResize"
+        WindowStyle="None" ResizeMode="NoResize" Opacity="0.95"
         ShowInTaskbar="False" Topmost="True"
         Background="{DynamicResource NetMon.ChartBackground}">
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <local:LiveChart x:Name="TrayChart" MaxPoints="60"/>
+
+        <!-- Drag bar: manual move (DragMove needs an activated window). -->
+        <Border Background="{DynamicResource NetMon.Surface}" BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource NetMon.Border}"
+                MouseLeftButtonDown="DragBar_MouseLeftButtonDown"
+                MouseMove="DragBar_MouseMove" MouseLeftButtonUp="DragBar_MouseLeftButtonUp">
+            <DockPanel Margin="10,6">
+                <TextBlock Text="NetMon — last 5 minutes" FontWeight="SemiBold"
+                           Foreground="{DynamicResource NetMon.Foreground}" VerticalAlignment="Center"/>
+                <TextBlock Text="Drag to move · drag a corner to resize" HorizontalAlignment="Right"
+                           Foreground="{DynamicResource NetMon.MutedForeground}" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <local:LiveChart x:Name="TrayChart" Grid.Row="1" MaxPoints="60"/>
         <!-- Legend only: current rates in Settings colours. No menu, no numbers grid. -->
-        <Border Grid.Row="1" Padding="10,6" BorderThickness="0,1,0,0" BorderBrush="#444444">
+        <Border Grid.Row="2" Padding="10,6" BorderThickness="0,1,0,0" BorderBrush="#444444">
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="DownloadLegend" Text="▼ Download: 0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,16,0"/>
                 <TextBlock x:Name="UploadLegend" Text="▲ Upload: 0 B/s" Foreground="#FF9800" FontWeight="SemiBold"/>
             </StackPanel>
         </Border>
+
+        <!-- Corner resize handles: invisible except for the cursor, above
+             everything so a corner drag resizes instead of moving. -->
+        <Grid Grid.RowSpan="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="14"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="14"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="14"/>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="HandleNW" Grid.Row="0" Grid.Column="0" Background="Transparent" Cursor="SizeNWSE"
+                    MouseLeftButtonDown="CornerHandle_MouseLeftButtonDown" MouseMove="CornerHandle_MouseMove" MouseLeftButtonUp="CornerHandle_MouseLeftButtonUp" Tag="NW"/>
+            <Border x:Name="HandleNE" Grid.Row="0" Grid.Column="2" Background="Transparent" Cursor="SizeNESW"
+                    MouseLeftButtonDown="CornerHandle_MouseLeftButtonDown" MouseMove="CornerHandle_MouseMove" MouseLeftButtonUp="CornerHandle_MouseLeftButtonUp" Tag="NE"/>
+            <Border x:Name="HandleSW" Grid.Row="2" Grid.Column="0" Background="Transparent" Cursor="SizeNESW"
+                    MouseLeftButtonDown="CornerHandle_MouseLeftButtonDown" MouseMove="CornerHandle_MouseMove" MouseLeftButtonUp="CornerHandle_MouseLeftButtonUp" Tag="SW"/>
+            <Border x:Name="HandleSE" Grid.Row="2" Grid.Column="2" Background="Transparent" Cursor="SizeNWSE"
+                    MouseLeftButtonDown="CornerHandle_MouseLeftButtonDown" MouseMove="CornerHandle_MouseMove" MouseLeftButtonUp="CornerHandle_MouseLeftButtonUp" Tag="SE"/>
+        </Grid>
     </Grid>
 </Window>

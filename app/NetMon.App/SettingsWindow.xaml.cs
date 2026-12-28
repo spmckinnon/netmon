@@ -37,13 +37,15 @@ public partial class SettingsWindow : Window
         PresetCombo.ItemsSource = GraphColours.Presets;
         DownloadPalette.ItemsSource = Palette;
         UploadPalette.ItemsSource = Palette;
+        SyncPopupOpacity(_store.PopupOpacity);
+        _store.PopupOpacityChanged += SyncPopupOpacity;
         _store.ColoursChanged += SyncColours;
         _store.ThemeChanged += SyncTheme;
         SyncTheme(_store.Theme);
         SyncColours(_store.Colours);
         SyncPollInterval(_store.PollIntervalSeconds);
         RefreshAdapters();
-        Closed += (_, _) => { _store.ColoursChanged -= SyncColours; _store.ThemeChanged -= SyncTheme; };
+        Closed += (_, _) => { _store.ColoursChanged -= SyncColours; _store.ThemeChanged -= SyncTheme; _store.PopupOpacityChanged -= SyncPopupOpacity; };
     }
 
     private void SyncTheme(ThemeMode theme)
@@ -155,6 +157,25 @@ public partial class SettingsWindow : Window
         if (LanAdapterCombo.SelectedItem is not LanChoice choice) return;
         _store.LanAdapterId = choice.Id; // persists; TrafficService reads it live
         AdapterList.ItemsSource = BuildAdapterRows();
+    }
+
+    private void SyncPopupOpacity(double opacity)
+    {
+        _syncing = true;
+        try
+        {
+            PopupOpacitySlider.Value = opacity * 100;
+            PopupOpacityText.Text = $"{(int)Math.Round(opacity * 100)}%";
+        }
+        finally { _syncing = false; }
+    }
+
+    private void PopupOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_syncing || !IsLoaded) return;
+        var opacity = AppSettings.ClampPopupOpacity(PopupOpacitySlider.Value / 100.0);
+        PopupOpacityText.Text = $"{(int)Math.Round(opacity * 100)}%";
+        _store.PopupOpacity = opacity; // persists; popup reacts via PopupOpacityChanged
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

@@ -94,6 +94,38 @@ public sealed class SettingsStore
 
     public event Action<string?>? Changed;
 
+    /// <summary>Tray-popup opacity factor (0.15..1.0, default 0.95). Setting
+    /// it persists immediately and raises <see cref="PopupOpacityChanged"/>
+    /// on a real change.</summary>
+    public double PopupOpacity
+    {
+        get => Current.PopupOpacity;
+        set
+        {
+            var clamped = AppSettings.ClampPopupOpacity(value);
+            if (Current.PopupOpacity == clamped) return;
+            Current = Current with { PopupOpacity = clamped };
+            Save(Current);
+            PopupOpacityChanged?.Invoke(clamped);
+        }
+    }
+
+    public event Action<double>? PopupOpacityChanged;
+
+    /// <summary>Saved tray-popup placement. Setting it persists immediately
+    /// (written debounced by the popup, and on close); no event needed —
+    /// the popup reads it once at construction.</summary>
+    public PopupBounds? PopupBounds
+    {
+        get => Current.PopupBounds;
+        set
+        {
+            if (Current.PopupBounds == value) return;
+            Current = Current with { PopupBounds = value };
+            Save(Current);
+        }
+    }
+
     public static string DefaultFilePath() =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
