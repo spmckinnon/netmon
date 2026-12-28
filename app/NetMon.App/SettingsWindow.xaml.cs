@@ -20,6 +20,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         _provider = provider;
         _store = store;
+        OverlayCheck.IsChecked = _store.OverlayEnabled; // fires handler: store no-op, harmless
         RefreshAdapters();
     }
 
@@ -54,6 +55,9 @@ public partial class SettingsWindow : Window
                 TabClassifier.Classify(a, _store.LanAdapterId) == TrafficTab.Lan ? "LAN" : "Internet"))
             .ToList();
     }
+
+    private void OverlayCheck_Changed(object sender, RoutedEventArgs e)
+        => _store.OverlayEnabled = OverlayCheck.IsChecked == true; // persists; MainWindow reacts via OverlayChanged
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }
