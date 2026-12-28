@@ -9,6 +9,22 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // A stray UI exception (popup close race, tray redraw, ...) shouldn't
+        // kill the whole app — log it and keep polling.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            try
+            {
+                var path = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "NetMon", "crash.log");
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+                System.IO.File.AppendAllText(path,
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {args.Exception}\n\n");
+            }
+            catch { /* logging must never throw */ }
+            args.Handled = true;
+        };
         var store = new SettingsStore(SettingsStore.DefaultFilePath());
         var settings = store.Load();
         AppTheme.Apply(settings.Theme);
