@@ -2,69 +2,72 @@ using System.Text.Json;
 
 namespace NetMon.Core;
 
-/// <summary>Persisted app settings, JSON at a single file. Only the LAN
-/// adapter override lives here for now; colours/theme (#9) extend this file.</summary>
+/// <summary>
+/// JSON settings in <c>%LocalAppData%/NetMon/settings.json</c> by default.
+/// Missing or corrupt file loads as <see cref="AppSettings.Defaults"/> (never throws).
+/// </summary>
 public sealed class SettingsStore
 {
-    private sealed class PersistedSettings
+    private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        public string? LanAdapterId { get; set; }
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+    };
+
+    public SettingsStore(string filePath)
+    {
+        FilePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
+        Current = Load();
     }
 
-    private readonly string _path;
-    private readonly object _lock = new();
+    public string FilePath { get; }
 
-    public SettingsStore(string path)
-    {
-        _path = path ?? throw new ArgumentNullException(nameof(path));
-        LanAdapterId = Load();
-    }
+    /// <summary>Current settings, kept in sync with the file by <see cref="LanAdapterId"/>.</summary>
+    public AppSettings Current { get; set; }
 
-    /// <summary>Id of the adapter treated as LAN, or null for auto-detect
-    /// (adapter without a default gateway). Setting it persists immediately.</summary>
+    /// <summary>Id of the adapter treated as LAN, or null for auto-detect.
+    /// Setting it persists immediately and raises <see cref="Changed"/> on a real change.</summary>
     public string? LanAdapterId
     {
-        get { lock (_lock) return _value; }
+        get => Current.LanAdapterId;
         set
         {
-            lock (_lock)
-            {
-                if (_value == value) return;
-                _value = value;
-                Save();
-            }
+            if (Current.LanAdapterId == value) return;
+            Current = Current with { LanAdapterId = value };
+            Save(Current);
             Changed?.Invoke(value);
         }
     }
 
-    private string? _value;
-
-    /// <summary>Raised after a persisted change, with the new LAN adapter id.</summary>
     public event Action<string?>? Changed;
 
-    private string? Load()
+    public static string DefaultFilePath() =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NetMon", "settings.json");
+
+    public AppSettings Load()
     {
         try
         {
-            if (!File.Exists(_path)) return null;
-            return JsonSerializer.Deserialize<PersistedSettings>(File.ReadAllText(_path))?.LanAdapterId;
+            var json = File.ReadAllText(FilePath);
+            return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)
+                   ?? AppSettings.Defaults;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            return null; // missing/corrupt file: defaults, don't block startup
+            return AppSettings.Defaults;
         }
     }
 
-    private void Save()
+    public void Save(AppSettings settings)
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path, JsonSerializer.Serialize(new PersistedSettings { LanAdapterId = _value }));
-        }
-        catch
-        {
-            // Best-effort: a failed write keeps the in-memory value for this run.
-        }
+        ArgumentNullException.ThrowIfNull(settings);
+        var dir = Path.GetDirectoryName(FilePath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        // Write to a temp file then move, so a crash mid-write can't corrupt settings.
+        var tmp = FilePath + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(settings, JsonOptions));
+        File.Move(tmp, FilePath, overwrite: true);
     }
 }

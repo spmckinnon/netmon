@@ -2,10 +2,10 @@ using NetMon.Core;
 
 namespace NetMon.Tests;
 
-public sealed class SettingsStoreTests
+public sealed class LanSettingsStoreTests
 {
     private static string TempPath() =>
-        Path.Combine(Path.GetTempPath(), $"netmon-settings-{Guid.NewGuid():N}.json");
+        Path.Combine(Path.GetTempPath(), $"netmon-lan-settings-{Guid.NewGuid():N}.json");
 
     [Fact]
     public void NewStore_LanAdapterIdIsNull()

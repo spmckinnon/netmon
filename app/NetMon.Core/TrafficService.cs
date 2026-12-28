@@ -41,6 +41,7 @@ public sealed class TrafficService
     private readonly IHistorySink? _history;
     private readonly Func<string?>? _lanAdapterIdProvider;
     private string? _lanAdapterIdOverride;
+    private readonly string? _internetAdapterId;
     private readonly Dictionary<string, (AdapterSnapshot Snapshot, DateTimeOffset AtUtc)> _previous = new();
 
     private readonly Queue<BucketPoint> _buckets = new();
@@ -53,13 +54,18 @@ public sealed class TrafficService
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
 
+    /// <param name="internetAdapterId">Explicit first-run pick: that adapter is
+    /// Internet and every other adapter is LAN, regardless of gateway. Null =
+    /// auto-detect by default gateway / LAN override.</param>
     public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null,
-        IHistorySink? history = null, Func<string?>? lanAdapterIdProvider = null)
+        IHistorySink? history = null, Func<string?>? lanAdapterIdProvider = null,
+        string? internetAdapterId = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _history = history;
         _lanAdapterIdProvider = lanAdapterIdProvider;
+        _internetAdapterId = internetAdapterId;
     }
 
     /// <summary>Current LAN override in effect: the provider's value when one was
@@ -159,7 +165,10 @@ public sealed class TrafficService
             var upRate = upDelta / dt;
             hadRate = true;
             _history?.Record(TabClassifier.Classify(snapshot, LanAdapterIdOverride), prev.AtUtc, nowUtc, downDelta, upDelta);
-            if (TabClassifier.Classify(snapshot, LanAdapterIdOverride) == TrafficTab.Internet)
+            var isInternet = _internetAdapterId is not null
+                ? snapshot.Id.Equals(_internetAdapterId, StringComparison.OrdinalIgnoreCase)
+                : TabClassifier.Classify(snapshot, LanAdapterIdOverride) == TrafficTab.Internet;
+            if (isInternet)
             {
                 internetDown += downRate; internetUp += upRate;
                 _sessionInternetDown += downDelta; _sessionInternetUp += upDelta;
