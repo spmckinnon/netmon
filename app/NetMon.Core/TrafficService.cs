@@ -29,6 +29,8 @@ public sealed class TrafficService
 
     private readonly ICounterSource _source;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly Func<string?>? _lanAdapterIdProvider;
+    private string? _lanAdapterIdOverride;
     private readonly Dictionary<string, (AdapterSnapshot Snapshot, DateTimeOffset AtUtc)> _previous = new();
 
     private readonly Queue<BucketPoint> _buckets = new();
@@ -40,11 +42,24 @@ public sealed class TrafficService
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
 
-    public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null)
+    public TrafficService(ICounterSource source, Func<DateTimeOffset>? clock = null,
+        Func<string?>? lanAdapterIdProvider = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        _lanAdapterIdProvider = lanAdapterIdProvider;
     }
+
+    /// <summary>Current LAN override in effect: the provider's value when one was
+    /// supplied (e.g. a settings store, read live on every poll), else the value
+    /// set via <see cref="SetLanAdapterId"/>. Null = auto-detect by gateway.</summary>
+    public string? LanAdapterIdOverride => _lanAdapterIdProvider?.Invoke() ?? _lanAdapterIdOverride;
+
+    /// <summary>Change the LAN adapter. Applies on the next <see cref="Ingest"/> —
+    /// baselines are kept, so the next delta is reclassified, not dropped.
+    /// When a provider was supplied, prefer changing the provider's source
+    /// (e.g. <see cref="SettingsStore.LanAdapterId"/>) instead.</summary>
+    public void SetLanAdapterId(string? lanAdapterId) => _lanAdapterIdOverride = lanAdapterId;
 
     public TrafficRates CurrentRates { get; private set; } = new(0, 0, 0, 0);
 
@@ -116,7 +131,7 @@ public sealed class TrafficService
             var downRate = downDelta / dt;
             var upRate = upDelta / dt;
             hadRate = true;
-            if (TabClassifier.Classify(snapshot) == TrafficTab.Internet)
+            if (TabClassifier.Classify(snapshot, LanAdapterIdOverride) == TrafficTab.Internet)
             {
                 internetDown += downRate; internetUp += upRate;
             }
