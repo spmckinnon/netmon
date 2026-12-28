@@ -36,6 +36,11 @@ public sealed class TrafficService
     public const int BucketSeconds = 4;
     public const int MaxBuckets = 30; // 30 x 4s = 120s window
 
+    /// <summary>Tray popup window (#7): 5-second averages, 60 points = last 5 minutes.
+    /// Internet only, on its own schedule independent of the main 4s/30 buckets.</summary>
+    public const int TrayBucketSeconds = 5;
+    public const int MaxTrayBuckets = 60; // 60 x 5s = 300s window
+
     private readonly ICounterSource _source;
     private readonly Func<DateTimeOffset> _clock;
     private readonly IHistorySink? _history;
@@ -51,6 +56,8 @@ public sealed class TrafficService
     };
     private long _sessionInternetDown, _sessionInternetUp, _sessionLanDown, _sessionLanUp;
     private DateTimeOffset? _bucketStartUtc;
+    private readonly BucketState _trayState = new();
+    private DateTimeOffset? _trayBucketStartUtc;
 
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
@@ -86,8 +93,12 @@ public sealed class TrafficService
     /// <see cref="MaxBuckets"/>. Tabs accumulate and flush independently.</summary>
     public IReadOnlyList<BucketPoint> GetBuckets(TrafficTab tab) => _bucketStates[tab].Buckets.ToArray();
 
-    /// <summary>Flushed Internet buckets (legacy alias for <see cref="GetBuckets(TrafficTab.Internet)"/>).</summary>
+    /// <summary>Flushed buckets (legacy alias for <see cref="GetBuckets(TrafficTab.Internet)"/>).</summary>
     public IReadOnlyList<BucketPoint> Buckets => GetBuckets(TrafficTab.Internet);
+
+    /// <summary>Flushed 5-second Internet buckets for the tray popup, oldest first,
+    /// at most <see cref="MaxTrayBuckets"/> (last 5 minutes).</summary>
+    public IReadOnlyList<BucketPoint> GetTrayBuckets() => _trayState.Buckets.ToArray();
 
     /// <summary>Bytes since app start or last <see cref="ResetSession"/>, per tab.</summary>
     public SessionTotals SessionTotals => new(
@@ -110,6 +121,9 @@ public sealed class TrafficService
     /// <summary>Raised only when a 4-second bucket flushes (graph redraw trigger),
     /// once per tab, Internet first.</summary>
     public event Action<TrafficTab, IReadOnlyList<BucketPoint>>? BucketFlushed;
+
+    /// <summary>Raised only when a 5-second tray (Internet) bucket flushes.</summary>
+    public event Action<IReadOnlyList<BucketPoint>>? TrayBucketFlushed;
 
     public void PollOnce() => Ingest(_source.TakeSnapshot(), _clock());
 
@@ -206,6 +220,15 @@ public sealed class TrafficService
             {
                 FlushBuckets();
             }
+
+            // Tray popup: separate 5s/Internet-only accumulation, flushed on its own schedule.
+            _trayBucketStartUtc ??= nowUtc;
+            _trayState.Add(internetDown, internetUp);
+            if (_trayState.SampleCount >= TrayBucketSeconds ||
+                (nowUtc - _trayBucketStartUtc.Value).TotalSeconds >= TrayBucketSeconds)
+            {
+                FlushTrayBuckets();
+            }
         }
     }
 
@@ -224,7 +247,16 @@ public sealed class TrafficService
         _bucketStartUtc = null;
     }
 
-    /// <summary>Per-tab pending 4-second bucket: summed rates since last flush.</summary>
+    private void FlushTrayBuckets()
+    {
+        if (_trayState.SampleCount == 0) { _trayBucketStartUtc = null; return; }
+        _trayState.Buckets.Enqueue(new BucketPoint(_trayBucketStartUtc ?? DateTimeOffset.UtcNow,
+            _trayState.AverageDown, _trayState.AverageUp));
+        while (_trayState.Buckets.Count > MaxTrayBuckets) _trayState.Buckets.Dequeue();
+        _trayState.Reset();
+        _trayBucketStartUtc = null;
+        TrayBucketFlushed?.Invoke(_trayState.Buckets.ToArray());
+    }
     private sealed class BucketState
     {
         public Queue<BucketPoint> Buckets { get; } = new();

@@ -21,6 +21,10 @@ public partial class LiveChart : System.Windows.Controls.UserControl
     /// <summary>Graph colours (Settings single source); applied on next <see cref="Draw"/>.</summary>
     public GraphColours Colours { get; set; } = GraphColours.Defaults;
 
+    /// <summary>Window width in points (main: 30 = 4s buckets; tray popup: 60 = 5s buckets).
+    /// Missing history is reserved on the right so the window stays this wide.</summary>
+    public int MaxPoints { get; set; } = TrafficService.MaxBuckets;
+
     public void Draw(IReadOnlyList<BucketPoint> buckets)
     {
         ApplyColours();
@@ -42,9 +46,9 @@ public partial class LiveChart : System.Windows.Controls.UserControl
 
         // Reserve right slots for missing history so the window stays 30-wide:
         // x is anchored to the right edge (latest bucket at the right).
-        var slotWidth = plot.Width / TrafficService.MaxBuckets;
+        var slotWidth = plot.Width / MaxPoints;
         double Y(double value) => plot.Height - (value / scaleMax) * plot.Height;
-        double X(int index) => plot.Width - (TrafficService.MaxBuckets - index) * slotWidth + slotWidth / 2;
+        double X(int index) => plot.Width - (MaxPoints - index) * slotWidth + slotWidth / 2;
 
         for (var i = 0; i < buckets.Count; i++)
         {

@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     private readonly SettingsStore _store;
     private readonly IStartupEntry _startupEntry = new WindowsStartupEntry();
     private readonly NotifyIcon _trayIcon;
+    private TrayPopupWindow? _trayPopup;
+    private DateTime _lastTrayClickUtc = DateTime.MinValue;
     private AppSettings _settings;
     private bool _exiting;
     private bool _settingsLoaded;
@@ -72,12 +74,17 @@ public partial class MainWindow : Window
             UpdateTrayIcon(rates.InternetDownloadBytesPerSecond, rates.InternetUploadBytesPerSecond);
             UpdateSessionDisplay(_service.SessionTotals);
             StatusText.Text = "Polling every 1s (graph updates every 4s).";
+            if (_trayPopup is { IsVisible: true }) _trayPopup.UpdateRates(rates);
         });
         _service.SessionReset += totals => Dispatcher.Invoke(() => UpdateSessionDisplay(totals));
         _service.BucketFlushed += (tab, buckets) => Dispatcher.Invoke(() =>
         {
             if (tab == TrafficTab.Internet) InternetChart.Draw(buckets);
             else LanChart.Draw(buckets);
+        });
+        _service.TrayBucketFlushed += buckets => Dispatcher.Invoke(() =>
+        {
+            if (_trayPopup is { IsVisible: true }) _trayPopup.ApplyColours(_store.Current.Colours, buckets);
         });
 
         HistoryButton.Click += (_, _) => new HistoryWindow(_history) { Owner = this }.Show();
@@ -101,9 +108,40 @@ public partial class MainWindow : Window
         previous?.Dispose();
     }
 
-    // Seam for #7 (single-click popup): intentionally empty until the popup exists.
-    // Double-click already opens the main window via ShowFromTray.
-    private void HandleTrayClick() { }
+    // Single-click toggles the last-5-minutes popup; a second click within 350ms
+    // is a double-click: close the popup and open the main window (the
+    // NotifyIcon.DoubleClick handler also calls ShowFromTray, idempotently).
+    private void HandleTrayClick()
+    {
+        var now = DateTime.UtcNow;
+        var isDouble = (now - _lastTrayClickUtc).TotalMilliseconds < 350;
+        _lastTrayClickUtc = now;
+        if (isDouble)
+        {
+            CloseTrayPopup();
+            ShowFromTray();
+            return;
+        }
+        if (_trayPopup is { IsVisible: true }) CloseTrayPopup();
+        else OpenTrayPopup();
+    }
+
+    private void OpenTrayPopup()
+    {
+        _trayPopup = new TrayPopupWindow();
+        _trayPopup.Closed += (_, _) => _trayPopup = null;
+        // Anchor above the taskbar, bottom-right of the working area
+        // (NotifyIcon exposes no bounds; the tray sits there by convention).
+        var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+        _trayPopup.Left = wa.Right - _trayPopup.Width - 8;
+        _trayPopup.Top = wa.Bottom - _trayPopup.Height - 8;
+        _trayPopup.Show();
+        _trayPopup.Focus(); // click-away (Deactivated) then closes it
+        _trayPopup.ApplyColours(_store.Current.Colours, _service.GetTrayBuckets());
+        _trayPopup.UpdateRates(_service.CurrentRates);
+    }
+
+    private void CloseTrayPopup() => _trayPopup?.Close();
 
     private void UpdateSessionDisplay(SessionTotals totals)
     {
@@ -180,6 +218,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        CloseTrayPopup();
         _timer.Stop();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
