@@ -66,6 +66,29 @@ public sealed class PopupTests
             PopupGeometry.MinWidth, PopupGeometry.MinHeight), shrunkNW);
     }
 
+    [Theory]
+    [InlineData("E", 100.0, 40.0, 1000.0, 600.0, 540.0, 380.0)]  // dy ignored on E
+    [InlineData("W", -100.0, 40.0, 900.0, 600.0, 540.0, 380.0)]  // dy ignored on W
+    [InlineData("N", 100.0, -40.0, 1000.0, 560.0, 440.0, 420.0)]  // dx ignored on N
+    [InlineData("S", 100.0, 40.0, 1000.0, 600.0, 440.0, 420.0)]   // dx ignored on S
+    public void ResizeCorner_EdgesMoveOnlyTheirAxis(
+        string edge, double dx, double dy, double left, double top, double width, double height)
+    {
+        var resized = PopupGeometry.ResizeCorner(Start, edge, dx, dy);
+        Assert.Equal(new PopupBounds(left, top, width, height), resized);
+    }
+
+    [Fact]
+    public void ResizeCorner_EdgesClampKeepingOppositeEdgeFixed()
+    {
+        // Dragging N down past min keeps bottom (980) fixed.
+        var shrunkN = PopupGeometry.ResizeCorner(Start, "N", 0, 1000);
+        Assert.Equal(new PopupBounds(1000, 980 - PopupGeometry.MinHeight, 440, PopupGeometry.MinHeight), shrunkN);
+        // Dragging W right past min keeps right (1440) fixed.
+        var shrunkW = PopupGeometry.ResizeCorner(Start, "W", 1000, 0);
+        Assert.Equal(new PopupBounds(1440 - PopupGeometry.MinWidth, 600, PopupGeometry.MinWidth, 380), shrunkW);
+    }
+
     [Fact]
     public void IsVisibleOnAnyScreen_RequiresRealOverlap()
     {

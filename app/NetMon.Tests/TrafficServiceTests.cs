@@ -119,13 +119,13 @@ public sealed class TrafficServiceTests
     }
 
     [Fact]
-    public void Buckets_CappedAtThirty_OldestDropped()
+    public void Buckets_CappedAtMax_OldestDropped()
     {
         var svc = new TrafficService(new FakeSource());
         svc.Ingest(new[] { Internet(0, 0) }, T0);
         long received = 0;
-        // 31 flushes (124 samples), constant 100 B/s.
-        for (var i = 1; i <= 124; i++)
+        // MaxBuckets+1 flushes (4 samples each), constant 100 B/s.
+        for (var i = 1; i <= (TrafficService.MaxBuckets + 1) * 4; i++)
         {
             received += 100;
             svc.Ingest(new[] { Internet(0, received) }, T0.AddSeconds(i));

@@ -78,6 +78,40 @@ public sealed class SettingsStore
 
     public event Action<ThemeMode>? ThemeChanged;
 
+    /// <summary>Rate display units (default Megabits). Setting persists
+    /// immediately and raises <see cref="UnitsChanged"/> on a real change.</summary>
+    public DisplayUnits Units
+    {
+        get => Current.Units;
+        set
+        {
+            if (Current.Units == value) return;
+            Current = Current with { Units = value };
+            Save(Current);
+            UnitsChanged?.Invoke(value);
+        }
+    }
+
+    public event Action<DisplayUnits>? UnitsChanged;
+
+    /// <summary>Tray icon highlight threshold in Mbit/s (default 100). Setting
+    /// persists immediately and raises <see cref="IconThresholdMbpsChanged"/>
+    /// on a real change.</summary>
+    public int IconThresholdMbps
+    {
+        get => Current.IconThresholdMbps;
+        set
+        {
+            var clamped = AppSettings.ClampIconThresholdMbps(value);
+            if (Current.IconThresholdMbps == clamped) return;
+            Current = Current with { IconThresholdMbps = clamped };
+            Save(Current);
+            IconThresholdMbpsChanged?.Invoke(clamped);
+        }
+    }
+
+    public event Action<int>? IconThresholdMbpsChanged;
+
     /// <summary>Id of the adapter treated as LAN, or null for auto-detect.
     /// Setting it persists immediately and raises <see cref="Changed"/> on a real change.</summary>
     public string? LanAdapterId

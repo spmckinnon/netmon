@@ -2,10 +2,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shell;
 using NetMon.Core;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
 using ComboBox = System.Windows.Controls.ComboBox;
+using Button = System.Windows.Controls.Button;
 using TextBox = System.Windows.Controls.TextBox;
 
 namespace NetMon.App;
@@ -18,12 +20,6 @@ public partial class SettingsWindow : Window
     private sealed record AdapterRow(string Name, string Gateway, string Classification);
     private sealed record LanChoice(string Display, string? Id);
 
-    private static readonly string[] Palette =
-    {
-        "#4CAF50", "#2196F3", "#00BCD4", "#9C27B0", "#E91E63", "#FF9800",
-        "#FFEB3B", "#8BC34A", "#009688", "#E53935", "#FF5722", "#607D8B",
-    };
-
     private readonly ICounterSource _provider;
     private readonly SettingsStore _store;
     private readonly List<AdapterSnapshot> _adapters = new();
@@ -32,31 +28,28 @@ public partial class SettingsWindow : Window
     public SettingsWindow(ICounterSource provider, SettingsStore store)
     {
         InitializeComponent();
+        // Same square look as the main window; larger 64px drag handle at the top.
+        WindowChrome.SetWindowChrome(this, new WindowChrome
+        {
+            CornerRadius = new CornerRadius(0),
+            ResizeBorderThickness = new Thickness(6),
+            GlassFrameThickness = new Thickness(0),
+            CaptionHeight = 64,
+        });
         _provider = provider;
         _store = store;
         PresetCombo.ItemsSource = GraphColours.Presets;
-        DownloadPalette.ItemsSource = Palette;
-        UploadPalette.ItemsSource = Palette;
         SyncPopupOpacity(_store.PopupOpacity);
         _store.PopupOpacityChanged += SyncPopupOpacity;
         _store.ColoursChanged += SyncColours;
-        _store.ThemeChanged += SyncTheme;
-        SyncTheme(_store.Theme);
+        _store.UnitsChanged += SyncUnits;
+        SyncUnits(_store.Units);
+        _store.IconThresholdMbpsChanged += SyncIconThreshold;
+        SyncIconThreshold(_store.IconThresholdMbps);
         SyncColours(_store.Colours);
         SyncPollInterval(_store.PollIntervalSeconds);
         RefreshAdapters();
-        Closed += (_, _) => { _store.ColoursChanged -= SyncColours; _store.ThemeChanged -= SyncTheme; _store.PopupOpacityChanged -= SyncPopupOpacity; };
-    }
-
-    private void SyncTheme(ThemeMode theme)
-    {
-        _syncing = true;
-        try
-        {
-            DarkThemeRadio.IsChecked = theme != ThemeMode.Light;
-            LightThemeRadio.IsChecked = theme == ThemeMode.Light;
-        }
-        finally { _syncing = false; }
+        Closed += (_, _) => { _store.ColoursChanged -= SyncColours; _store.PopupOpacityChanged -= SyncPopupOpacity; _store.UnitsChanged -= SyncUnits; _store.IconThresholdMbpsChanged -= SyncIconThreshold; };
     }
 
     private void SyncColours(GraphColours colours)
@@ -68,8 +61,6 @@ public partial class SettingsWindow : Window
             UploadHexBox.Text = colours.Upload;
             SetSwatch(DownloadSwatch, colours.Download);
             SetSwatch(UploadSwatch, colours.Upload);
-            DownloadPalette.SelectedItem = Palette.Contains(colours.Download) ? colours.Download : null;
-            UploadPalette.SelectedItem = Palette.Contains(colours.Upload) ? colours.Upload : null;
             PresetCombo.SelectedItem = GraphColours.Presets.FirstOrDefault(p => p.Colours == colours);
         }
         finally { _syncing = false; }
@@ -81,22 +72,45 @@ public partial class SettingsWindow : Window
         catch { /* invalid: keep previous */ }
     }
 
-    private void ThemeRadio_Checked(object sender, RoutedEventArgs e)
+    private void SyncIconThreshold(int threshold) => IconThresholdBox.Text = threshold.ToString();
+
+    private void IconThresholdBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && sender is TextBox box) { ApplyIconThreshold(box.Text); box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)); }
+    }
+
+    private void IconThresholdBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box) ApplyIconThreshold(box.Text);
+    }
+
+    private void ApplyIconThreshold(string text)
+    {
+        if (!int.TryParse(text, out var value)) { SyncIconThreshold(_store.IconThresholdMbps); return; }
+        _store.IconThresholdMbps = value; // clamped + persisted; SyncIconThreshold follows via event
+    }
+
+    private void SyncUnits(DisplayUnits units)
+    {
+        _syncing = true;
+        try
+        {
+            MegabitsRadio.IsChecked = units == DisplayUnits.Megabits;
+            MegabytesRadio.IsChecked = units == DisplayUnits.Bytes;
+        }
+        finally { _syncing = false; }
+    }
+
+    private void UnitsRadio_Checked(object sender, RoutedEventArgs e)
     {
         if (_syncing || !IsLoaded) return;
-        _store.Theme = LightThemeRadio.IsChecked == true ? ThemeMode.Light : ThemeMode.Dark;
+        _store.Units = MegabitsRadio.IsChecked == true ? DisplayUnits.Megabits : DisplayUnits.Bytes;
     }
 
     private void PresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_syncing || PresetCombo.SelectedItem is not GraphColourPreset preset) return;
         _store.Colours = preset.Colours; // SyncColours follows via ColoursChanged
-    }
-
-    private void Palette_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncing || sender is not ComboBox { SelectedItem: string hex }) return;
-        ApplyHex((sender as ComboBox)?.Tag as string == "Upload", hex);
     }
 
     private void HexBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -109,6 +123,17 @@ public partial class SettingsWindow : Window
         if (_syncing || sender is not TextBox box) return;
         ApplyHex(box.Tag as string == "Upload", box.Text);
     }
+
+    private void Swatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag }) return;
+        var upload = tag == "Upload";
+        var current = upload ? _store.Colours.Upload : _store.Colours.Download;
+        var picker = new ColorWheelWindow((Color)ColorConverter.ConvertFromString(current)) { Owner = this, Topmost = true };
+        if (picker.ShowDialog() == true) ApplyHex(upload, ToHex(picker.PickedColor));
+    }
+
+    private static string ToHex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
     private void ApplyHex(bool upload, string text)
     {

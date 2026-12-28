@@ -1,4 +1,5 @@
-<Window x:Class="NetMon.App.HistoryWindow"
+﻿<Window x:Class="NetMon.App.HistoryWindow"
+        Icon="pack://application:,,,/NetMon.App;component/Assets/NetMon.ico"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="History" Height="500" Width="720"

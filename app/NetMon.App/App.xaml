@@ -1,7 +1,189 @@
-﻿<Application x:Class="NetMon.App.App"
+<Application x:Class="NetMon.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:NetMon.App">
     <Application.Resources>
+        <!-- Tabs: explicit templates so the header/content backgrounds come
+             from our theme brushes, not the default SystemColors triggers
+             (which left the selected tab white with white text). -->
+        <ControlTemplate x:Key="NetMonTabItemTemplate" TargetType="{x:Type TabItem}">
+            <Border x:Name="HeaderBorder" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}">
+                <ContentPresenter x:Name="HeaderContent" ContentSource="Header"
+                                  VerticalAlignment="Center"
+                                  HorizontalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource NetMon.ChartBackground}"/>
+                    <Setter TargetName="HeaderBorder" Property="BorderBrush" Value="{DynamicResource NetMon.Border}"/>
+                    <Setter TargetName="HeaderBorder" Property="BorderThickness" Value="1,1,1,0"/>
+                    <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource NetMon.Border}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource NetMon.MutedForeground}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <ControlTemplate x:Key="NetMonTabControlTemplate" TargetType="{x:Type TabControl}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Panel.ZIndex="1" IsItemsHost="True"
+                            Orientation="Horizontal" KeyboardNavigation.TabIndex="1"/>
+                <Border DockPanel.Dock="Bottom" Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                    <ContentPresenter x:Name="PART_SelectedContentHost"
+                                      ContentSource="SelectedContent"
+                                      SnapsToDevicePixels="True"
+                                      Margin="0,0,0,0"/>
+                </Border>
+            </DockPanel>
+        </ControlTemplate>
+
+        <!-- ComboBox: explicit template (default one used SystemColors
+             throughout, leaving dropdowns white with white text). -->
+        <ControlTemplate x:Key="NetMonComboBoxTemplate" TargetType="{x:Type ComboBox}">
+            <Grid>
+                <ToggleButton x:Name="ToggleButton" Focusable="False"
+                              IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                              Background="{TemplateBinding Background}"
+                              BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}">
+                    <Grid>
+                        <ContentPresenter x:Name="ContentSite" Margin="6,3,22,3"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                          VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                        <Path Margin="0,0,8,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                              Data="M 0 0 L 4 4 L 8 0" Stroke="{TemplateBinding Foreground}"
+                              StrokeThickness="1.5" Fill="Transparent"/>
+                    </Grid>
+                </ToggleButton>
+                <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                       AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                        <ScrollViewer>
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </Border>
+                </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="HasItems" Value="False">
+                    <Setter TargetName="ContentSite" Property="Content">
+                        <Setter.Value><Binding Path="Content" RelativeSource="{RelativeSource TemplatedParent}"/></Setter.Value>
+                    </Setter>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource NetMon.MutedForeground}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <ControlTemplate x:Key="NetMonButtonTemplate" TargetType="{x:Type Button}">
+            <Border x:Name="Root" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Root" Property="Background" Value="{DynamicResource NetMon.Border}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter TargetName="Root" Property="Background" Value="{DynamicResource NetMon.ChartBackground}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource NetMon.MutedForeground}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <Style TargetType="Button">
+            <Setter Property="Template" Value="{StaticResource NetMonButtonTemplate}"/>
+            <Setter Property="Background" Value="{DynamicResource NetMon.Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NetMon.Border}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource NetMon.ChartBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NetMon.Border}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="Padding" Value="6,3"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Template" Value="{StaticResource NetMonComboBoxTemplate}"/>
+            <Setter Property="Background" Value="{DynamicResource NetMon.ChartBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NetMon.Border}"/>
+            <Setter Property="Padding" Value="2"/>
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="#2196F3"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource NetMon.Surface}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource NetMon.MutedForeground}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="TabControl">
+            <Setter Property="Template" Value="{StaticResource NetMonTabControlTemplate}"/>
+            <Setter Property="Background" Value="{DynamicResource NetMon.WindowBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NetMon.Border}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Template" Value="{StaticResource NetMonTabItemTemplate}"/>
+            <Setter Property="Background" Value="{DynamicResource NetMon.Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NetMon.Border}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style TargetType="ListView">
+            <Setter Property="Background" Value="{DynamicResource NetMon.Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NetMon.Border}"/>
+        </Style>
+        <Style TargetType="GridViewColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource NetMon.WindowBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NetMon.Border}"/>
+            <Setter Property="Padding" Value="8,4"/>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Foreground" Value="{DynamicResource NetMon.Foreground}"/>
+        </Style>
     </Application.Resources>
 </Application>

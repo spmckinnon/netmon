@@ -4,9 +4,11 @@
         xmlns:local="clr-namespace:NetMon.App"
         Title="NetMon"
         Width="440" Height="380"
-        WindowStyle="None" ResizeMode="NoResize" Opacity="0.95"
-        ShowInTaskbar="False" Topmost="True"
-        Background="{DynamicResource NetMon.ChartBackground}">
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True">
+    <!-- Rounded corners: with AllowsTransparency the window itself paints
+         square, so the translucent panel lives on this clipped border. -->
+    <Border x:Name="PopupBorder" CornerRadius="8">
     <Grid x:Name="RootGrid"
           MouseLeftButtonDown="Body_MouseLeftButtonDown"
           MouseMove="Body_MouseMove" MouseLeftButtonUp="Body_MouseLeftButtonUp">
@@ -17,28 +19,25 @@
         </Grid.RowDefinitions>
 
         <!-- Header. Dragging anywhere in the window moves it (root Grid
-             handlers); corners resize instead. -->
-        <Border Background="{DynamicResource NetMon.Surface}" BorderThickness="0,0,0,1"
+             handlers); corners/edges resize instead. -->
+        <Border x:Name="HeaderBorder" BorderThickness="0,0,0,1"
                 BorderBrush="{DynamicResource NetMon.Border}">
-            <DockPanel Margin="10,6">
-                <TextBlock Text="NetMon — last 5 minutes" FontWeight="SemiBold"
-                           Foreground="{DynamicResource NetMon.Foreground}" VerticalAlignment="Center"/>
-                <TextBlock Text="Drag anywhere to move · drag a corner to resize" HorizontalAlignment="Right"
-                           Foreground="{DynamicResource NetMon.MutedForeground}" VerticalAlignment="Center"/>
-            </DockPanel>
+            <TextBlock Text="NetMon — last 10 minutes" FontWeight="SemiBold" Margin="10,6"
+                       Foreground="{DynamicResource NetMon.Foreground}" VerticalAlignment="Center"/>
         </Border>
 
-        <local:LiveChart x:Name="TrayChart" Grid.Row="1" MaxPoints="60"/>
+        <local:LiveChart x:Name="TrayChart" Grid.Row="1" MaxPoints="120"/>
         <!-- Legend only: current rates in Settings colours. No menu, no numbers grid. -->
-        <Border Grid.Row="2" Padding="10,6" BorderThickness="0,1,0,0" BorderBrush="#444444">
+        <Border x:Name="FooterBorder" Grid.Row="2" Padding="10,6" BorderThickness="0,1,0,0" BorderBrush="#444444">
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="DownloadLegend" Text="▼ Download: 0 B/s" Foreground="#4CAF50" FontWeight="SemiBold" Margin="0,0,16,0"/>
                 <TextBlock x:Name="UploadLegend" Text="▲ Upload: 0 B/s" Foreground="#FF9800" FontWeight="SemiBold"/>
             </StackPanel>
         </Border>
 
-        <!-- Corner resize handles: invisible except for the cursor, above
-             everything so a corner drag resizes instead of moving. -->
+        <!-- Corner/edge resize grips: invisible except for the cursor, above
+             everything so a grip drag resizes instead of moving. Corners are
+             14px; edge strips run between the corners. -->
         <Grid Grid.RowSpan="3">
             <Grid.RowDefinitions>
                 <RowDefinition Height="14"/>
@@ -51,13 +50,22 @@
                 <ColumnDefinition Width="14"/>
             </Grid.ColumnDefinitions>
             <Border x:Name="HandleNW" Grid.Row="0" Grid.Column="0" Background="Transparent" Cursor="SizeNWSE"
-                    MouseLeftButtonDown="CornerHandle_MouseLeftButtonDown" MouseMove="CornerHandle_MouseMove" MouseLeftButtonUp="CornerHandle_MouseLeftButtonUp" Tag="NW"/>
+                    MouseLeftButtonDown="ResizeHandle_MouseLeftButtonDown" MouseMove="ResizeHandle_MouseMove" MouseLeftButtonUp="ResizeHandle_MouseLeftButtonUp" Tag="NW"/>
             <Border x:Name="HandleNE" Grid.Row="0" Grid.Column="2" Background="Transparent" Cursor="SizeNESW"
-                    MouseLeftButtonDown="CornerHandle_MouseLeftButtonDown" MouseMove="CornerHandle_MouseMove" MouseLeftButtonUp="CornerHandle_MouseLeftButtonUp" Tag="NE"/>
+                    MouseLeftButtonDown="ResizeHandle_MouseLeftButtonDown" MouseMove="ResizeHandle_MouseMove" MouseLeftButtonUp="ResizeHandle_MouseLeftButtonUp" Tag="NE"/>
             <Border x:Name="HandleSW" Grid.Row="2" Grid.Column="0" Background="Transparent" Cursor="SizeNESW"
-                    MouseLeftButtonDown="CornerHandle_MouseLeftButtonDown" MouseMove="CornerHandle_MouseMove" MouseLeftButtonUp="CornerHandle_MouseLeftButtonUp" Tag="SW"/>
+                    MouseLeftButtonDown="ResizeHandle_MouseLeftButtonDown" MouseMove="ResizeHandle_MouseMove" MouseLeftButtonUp="ResizeHandle_MouseLeftButtonUp" Tag="SW"/>
             <Border x:Name="HandleSE" Grid.Row="2" Grid.Column="2" Background="Transparent" Cursor="SizeNWSE"
-                    MouseLeftButtonDown="CornerHandle_MouseLeftButtonDown" MouseMove="CornerHandle_MouseMove" MouseLeftButtonUp="CornerHandle_MouseLeftButtonUp" Tag="SE"/>
+                    MouseLeftButtonDown="ResizeHandle_MouseLeftButtonDown" MouseMove="ResizeHandle_MouseMove" MouseLeftButtonUp="ResizeHandle_MouseLeftButtonUp" Tag="SE"/>
+            <Border x:Name="HandleN" Grid.Row="0" Grid.Column="1" Background="Transparent" Cursor="SizeNS"
+                    MouseLeftButtonDown="ResizeHandle_MouseLeftButtonDown" MouseMove="ResizeHandle_MouseMove" MouseLeftButtonUp="ResizeHandle_MouseLeftButtonUp" Tag="N"/>
+            <Border x:Name="HandleS" Grid.Row="2" Grid.Column="1" Background="Transparent" Cursor="SizeNS"
+                    MouseLeftButtonDown="ResizeHandle_MouseLeftButtonDown" MouseMove="ResizeHandle_MouseMove" MouseLeftButtonUp="ResizeHandle_MouseLeftButtonUp" Tag="S"/>
+            <Border x:Name="HandleW" Grid.Row="1" Grid.Column="0" Background="Transparent" Cursor="SizeWE"
+                    MouseLeftButtonDown="ResizeHandle_MouseLeftButtonDown" MouseMove="ResizeHandle_MouseMove" MouseLeftButtonUp="ResizeHandle_MouseLeftButtonUp" Tag="W"/>
+            <Border x:Name="HandleE" Grid.Row="1" Grid.Column="2" Background="Transparent" Cursor="SizeWE"
+                    MouseLeftButtonDown="ResizeHandle_MouseLeftButtonDown" MouseMove="ResizeHandle_MouseMove" MouseLeftButtonUp="ResizeHandle_MouseLeftButtonUp" Tag="E"/>
         </Grid>
     </Grid>
+    </Border>
 </Window>

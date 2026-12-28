@@ -2,8 +2,8 @@ using NetMon.Core;
 
 namespace NetMon.Tests;
 
-/// <summary>Issue #7: tray popup buckets are 5-second averages, capped at 60
-/// (300s / last 5 minutes), Internet only, independent of the main 4s/30 buckets.</summary>
+/// <summary>Issue #7: tray popup buckets are 5-second averages, capped at 120
+/// (600s / last 10 minutes), Internet only, independent of the main 4s/300 buckets.</summary>
 public sealed class TrayBucketTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);
@@ -63,15 +63,15 @@ public sealed class TrayBucketTests
     }
 
     [Fact]
-    public void TrayBuckets_CapAtSixty_IndependentOfMainBuckets()
+    public void TrayBuckets_CapAtOneHundredTwenty_IndependentOfMainBuckets()
     {
         var svc = Service();
         svc.Ingest(new[] { Internet(0, 0) }, T0);
-        for (var i = 1; i <= 305; i++) // 61 tray flushes, main flushes too
+        for (var i = 1; i <= (TrafficService.MaxBuckets + 1) * 4; i++) // enough flushes for both caps
             svc.Ingest(new[] { Internet(0, 1000L * i) }, T0.AddSeconds(i));
 
         Assert.Equal(TrafficService.MaxTrayBuckets, svc.GetTrayBuckets().Count);
-        Assert.Equal(60, TrafficService.MaxTrayBuckets);
+        Assert.Equal(120, TrafficService.MaxTrayBuckets);
         Assert.Equal(1000, svc.GetTrayBuckets()[^1].DownloadBytesPerSecond);
         Assert.Equal(TrafficService.MaxBuckets, svc.GetBuckets(TrafficTab.Internet).Count);
     }

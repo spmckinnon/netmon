@@ -9,9 +9,11 @@
         </Grid.RowDefinitions>
         <TextBlock x:Name="ScaleLabel" Text="No data yet" Foreground="{DynamicResource NetMon.MutedForeground}" FontSize="11" Margin="8,4,8,0"/>
         <Canvas x:Name="ChartCanvas" Grid.Row="1" ClipToBounds="True">
-            <Polygon x:Name="DownloadFill" Fill="#4CAF5033" StrokeThickness="0"/>
-            <Polyline x:Name="DownloadLine" Stroke="#4CAF50" StrokeThickness="2" Fill="Transparent"/>
-            <Polyline x:Name="UploadLine" Stroke="#FF9800" StrokeThickness="2" Fill="Transparent"/>
+            <Canvas x:Name="GridCanvas" IsHitTestVisible="False"/>
+            <Polygon x:Name="DownloadFill" Fill="#662196F3" StrokeThickness="0"/>
+            <Polygon x:Name="UploadFill" Fill="#664CAF50" StrokeThickness="0"/>
+            <Polyline x:Name="DownloadLine" Stroke="#2196F3" StrokeThickness="2" Fill="Transparent"/>
+            <Polyline x:Name="UploadLine" Stroke="#4CAF50" StrokeThickness="2" Fill="Transparent"/>
         </Canvas>
     </Grid>
 </UserControl>

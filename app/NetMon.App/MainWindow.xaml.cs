@@ -1,8 +1,11 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Forms;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using NetMon.Core;
 using Color = System.Windows.Media.Color;
@@ -16,25 +19,43 @@ public partial class MainWindow : Window
     private readonly HistoryStore _history;
     private readonly NetworkInterfaceProvider _provider = new();
     private readonly TrafficService _service;
-    private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly SettingsStore _store;
     private readonly IStartupEntry _startupEntry = new WindowsStartupEntry();
     private readonly NotifyIcon _trayIcon;
     private TrayPopupWindow? _trayPopup;
-    private DateTime _lastTrayClickUtc = DateTime.MinValue;
-    private readonly HoverCardWindow _hoverCard = new();
+    // Tray icon highlight: an arrow lights up when its rate stays >= the
+    // threshold for over 2s (poll-driven; see UpdateTrayHighlight).
+    private DateTime? _downAboveSince, _upAboveSince;
+    private bool _downHighlighted, _upHighlighted;
+    private bool _pulseOn = true;
+    private readonly DispatcherTimer _pulseTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    // Single-click popup toggles are debounced: a second click within the
+    // double-click window opens the main window instead, no popup flash.
+    private readonly DispatcherTimer _clickTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private enum ClickIntent { None, OpenPopup, ClosePopup }
+    private ClickIntent _clickIntent;
+    private const int HighlightHoldSeconds = 2;
     private AppSettings _settings;
     private bool _exiting;
     private bool _settingsLoaded;
     private bool _syncingTheme;
-    private double _lastInternetDownload;
-    private double _lastInternetUpload;
 
     public MainWindow(SettingsStore store, AppSettings settings)
     {
         _store = store;
         _settings = settings;
         InitializeComponent();
+        // Square (unrounded) window frame, overriding Windows 11's DWM rounding.
+        WindowChrome.SetWindowChrome(this, new WindowChrome
+        {
+            CornerRadius = new CornerRadius(0),
+            ResizeBorderThickness = new Thickness(6),
+            GlassFrameThickness = new Thickness(0),
+            // No caption strip: the header row drags the window itself (see
+            // Header_PreviewMouseLeftButtonDown), which keeps the X button
+            // clickable — a 40px caption swallowed its clicks as drags.
+            CaptionHeight = 0,
+        });
 
         // Hourly history lives in the service loop, not the window: polling runs on
         // TrafficService.Start()'s background loop, so buckets accrue while this
@@ -48,16 +69,19 @@ public partial class MainWindow : Window
 
         InternetChart.Colours = _store.Current.Colours;
         LanChart.Colours = _store.Current.Colours;
-        _hoverCard.Colours = _store.Current.Colours;
+        InternetChart.Units = _store.Units;
+        LanChart.Units = _store.Units;
         ApplyRateColours(_store.Current.Colours);
         SyncSettingsControls();
         _store.ColoursChanged += OnColoursChanged;
         _store.ThemeChanged += OnThemeChanged;
         _store.PollIntervalChanged += interval => _service.Start(interval);
+        _store.UnitsChanged += OnUnitsChanged;
+        _store.IconThresholdMbpsChanged += OnIconThresholdChanged;
 
         _trayIcon = new NotifyIcon
         {
-            Icon = TrayIconRenderer.Render(0, 0, _store.Current.Colours),
+            Icon = TrayIconFactory.Create(highlightDownload: false, highlightUpload: false),
             Text = "NetMon",
             Visible = true,
         };
@@ -71,40 +95,37 @@ public partial class MainWindow : Window
         { Checked = _settings.HideToTrayOnClose });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => ExitApp());
-        _trayIcon.ContextMenuStrip = menu;
-        _trayIcon.DoubleClick += (_, _) => ShowFromTray();
-        _trayIcon.Click += (_, _) => HandleTrayClick();
-        // #11 hover card: NotifyIcon has no MouseHover/MouseLeave, so MouseMove
-        // opens it and _hoverTimer (cursor vs TrayNotifyWnd) closes it on
-        // mouse-out. No Click here, so hovering never opens the #7 5-min popup.
-        _trayIcon.MouseMove += (_, _) => Dispatcher.Invoke(() =>
+        _pulseTimer.Tick += (_, _) =>
         {
-            ShowHoverCard();
-            if (!_hoverTimer.IsEnabled) _hoverTimer.Start();
-        });
-        _hoverTimer.Tick += (_, _) =>
-        {
-            if (!TrayAnchor.ContainsCursor()) { _hoverCard.HideCard(); _hoverTimer.Stop(); }
+            _pulseOn = !_pulseOn;
+            if (_downHighlighted || _upHighlighted) RefreshTrayIcon();
         };
-
+        _trayIcon.ContextMenuStrip = menu;
+        _clickTimer.Tick += (_, _) =>
+        {
+            _clickTimer.Stop();
+            if (_clickIntent == ClickIntent.OpenPopup) OpenTrayPopup();
+            else if (_clickIntent == ClickIntent.ClosePopup) CloseTrayPopup();
+            _clickIntent = ClickIntent.None;
+        };
+        _trayIcon.DoubleClick += (_, _) => { _clickTimer.Stop(); _clickIntent = ClickIntent.None; ShowFromTray(); };
+        // Click fires for right-click too; only left-click toggles the popup.
+        // Right-click is just the ContextMenuStrip (Open / toggles / Exit).
+        _trayIcon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) HandleTrayClick(); };
         // Numbers tick every second; the graph redraws only on bucket flush.
         // Each tab shows only its own rates/session/buckets; the tray stays
         // Internet-only. Both panes are kept current, so switching is instant.
         _service.RatesUpdated += rates => Dispatcher.Invoke(() =>
         {
-            _lastInternetDownload = rates.InternetDownloadBytesPerSecond;
-            _lastInternetUpload = rates.InternetUploadBytesPerSecond;
-            if (_hoverCard.IsVisible)
-                _hoverCard.UpdateRates(_lastInternetDownload, _lastInternetUpload);
-            InternetDownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond);
-            InternetUploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond);
-            LanDownloadText.Text = RateFormatter.Format(rates.LanDownloadBytesPerSecond);
-            LanUploadText.Text = RateFormatter.Format(rates.LanUploadBytesPerSecond);
-            _trayIcon.Text = $"NetMon - down {RateFormatter.Format(rates.InternetDownloadBytesPerSecond)}, up {RateFormatter.Format(rates.InternetUploadBytesPerSecond)}";
-            UpdateTrayIcon(rates.InternetDownloadBytesPerSecond, rates.InternetUploadBytesPerSecond);
+            InternetDownloadText.Text = RateFormatter.Format(rates.InternetDownloadBytesPerSecond, _store.Units);
+            InternetUploadText.Text = RateFormatter.Format(rates.InternetUploadBytesPerSecond, _store.Units);
+            LanDownloadText.Text = RateFormatter.Format(rates.LanDownloadBytesPerSecond, _store.Units);
+            LanUploadText.Text = RateFormatter.Format(rates.LanUploadBytesPerSecond, _store.Units);
+            _trayIcon.Text = $"NetMon - down {RateFormatter.Format(rates.InternetDownloadBytesPerSecond, _store.Units)}, up {RateFormatter.Format(rates.InternetUploadBytesPerSecond, _store.Units)}";
+            UpdateTrayHighlight(rates);
             UpdateSessionDisplay(_service.SessionTotals);
             StatusText.Text = $"Polling every {_store.PollIntervalSeconds}s (graph updates every 4s).";
-            if (_trayPopup is { IsVisible: true }) _trayPopup.UpdateRates(rates);
+            if (_trayPopup is { IsVisible: true }) { _trayPopup.UpdateRates(rates); _trayPopup.RefreshTransparency(); }
         });
         _service.SessionReset += totals => Dispatcher.Invoke(() => UpdateSessionDisplay(totals));
         _service.BucketFlushed += (tab, buckets) => Dispatcher.Invoke(() =>
@@ -134,9 +155,15 @@ public partial class MainWindow : Window
         if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => OnColoursChanged(colours)); return; }
         InternetChart.Colours = colours;
         LanChart.Colours = colours;
-        _hoverCard.Colours = colours;
         ApplyRateColours(colours);
-        UpdateTrayIcon(_lastInternetDownload, _lastInternetUpload);
+    }
+
+    private void OnUnitsChanged(DisplayUnits units)
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => OnUnitsChanged(units)); return; }
+        InternetChart.Units = units;
+        LanChart.Units = units;
+        if (_trayPopup is { IsVisible: true }) _trayPopup.ApplyUnits(units);
     }
 
     private void OnThemeChanged(ThemeMode theme)
@@ -169,35 +196,52 @@ public partial class MainWindow : Window
                                   LanUploadLabel, LanUploadText, LanSessionUploadText }) tb.Foreground = up;
     }
 
-    private void ShowHoverCard()
+    private void OnIconThresholdChanged(int _) => Dispatcher.Invoke(() =>
     {
-        _hoverCard.UpdateRates(_lastInternetDownload, _lastInternetUpload);
-        _hoverCard.ShowNearTray();
+        _downAboveSince = _upAboveSince = null;
+        UpdateTrayHighlight(_service.CurrentRates);
+    });
+
+    private void UpdateTrayHighlight(TrafficRates rates)
+    {
+        var thresholdBytes = _store.IconThresholdMbps * 1_000_000.0 / 8;
+        var now = DateTime.UtcNow;
+        _downAboveSince = rates.InternetDownloadBytesPerSecond >= thresholdBytes ? _downAboveSince ?? now : null;
+        _upAboveSince = rates.InternetUploadBytesPerSecond >= thresholdBytes ? _upAboveSince ?? now : null;
+        var downHot = _downAboveSince is { } d && (now - d).TotalSeconds > HighlightHoldSeconds;
+        var upHot = _upAboveSince is { } u && (now - u).TotalSeconds > HighlightHoldSeconds;
+        if (downHot == _downHighlighted && upHot == _upHighlighted) return;
+        _downHighlighted = downHot; _upHighlighted = upHot;
+        _pulseOn = true;
+        RefreshTrayIcon();
+        if (downHot || upHot) _pulseTimer.Start(); else _pulseTimer.Stop();
     }
 
-    private void UpdateTrayIcon(double downloadBytesPerSecond, double uploadBytesPerSecond)
+    private void RefreshTrayIcon()
     {
-        var previous = _trayIcon.Icon;
-        _trayIcon.Icon = TrayIconRenderer.Render(downloadBytesPerSecond, uploadBytesPerSecond, _store.Current.Colours);
-        previous?.Dispose();
+        _trayIcon.Icon?.Dispose();
+        _trayIcon.Icon = TrayIconFactory.Create(_downHighlighted, _upHighlighted, _pulseOn);
     }
 
-    // Single-click toggles the last-5-minutes popup; a second click within 350ms
-    // is a double-click: close the popup and open the main window (the
-    // NotifyIcon.DoubleClick handler also calls ShowFromTray, idempotently).
     private void HandleTrayClick()
     {
-        var now = DateTime.UtcNow;
-        var isDouble = (now - _lastTrayClickUtc).TotalMilliseconds < 350;
-        _lastTrayClickUtc = now;
-        if (isDouble)
+        if (_clickTimer.IsEnabled)
         {
-            CloseTrayPopup();
+            // Second click inside the window: a double-click. Open the main
+            // window and leave the popup exactly as it was.
+            _clickTimer.Stop();
+            _clickIntent = ClickIntent.None;
             ShowFromTray();
-            return;
         }
-        if (_trayPopup is { IsVisible: true }) CloseTrayPopup();
-        else OpenTrayPopup();
+        else
+        {
+            // First click: remember what a lone click should do, and wait
+            // out the double-click window before doing it.
+            _clickIntent = _trayPopup is { IsVisible: true }
+                ? ClickIntent.ClosePopup
+                : ClickIntent.OpenPopup;
+            _clickTimer.Start();
+        }
     }
 
     private void OpenTrayPopup()
@@ -221,6 +265,12 @@ public partial class MainWindow : Window
     }
 
     private void ResetSession_Click(object sender, RoutedEventArgs e) => _service.ResetSession();
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    // Title/accent-line area is the drag handle; the X button sits outside
+    // this StackPanel, so its clicks are never turned into a window drag.
+    private void Header_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => DragMove();
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
@@ -287,10 +337,11 @@ public partial class MainWindow : Window
         CloseTrayPopup();
         _store.ColoursChanged -= OnColoursChanged;
         _store.ThemeChanged -= OnThemeChanged;
+        _store.UnitsChanged -= OnUnitsChanged;
+        _store.IconThresholdMbpsChanged -= OnIconThresholdChanged;
+        _pulseTimer.Stop();
+        _clickTimer.Stop();
         _service.Stop();
-        _hoverTimer.Stop();
-        _hoverCard.HideCard();
-        _hoverCard.Close();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _history.Dispose();
