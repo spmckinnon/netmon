@@ -20,12 +20,12 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Grid Margin="0,0,0,12">
+        <Grid x:Name="HeaderArea" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel>
+            <StackPanel PreviewMouseLeftButtonDown="Header_PreviewMouseLeftButtonDown">
                 <TextBlock Text="NetMon — live" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <Border Height="3" CornerRadius="2" Background="{StaticResource AccentGradient}"/>
             </StackPanel>

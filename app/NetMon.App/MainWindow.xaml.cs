@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Forms;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -50,9 +51,9 @@ public partial class MainWindow : Window
             CornerRadius = new CornerRadius(0),
             ResizeBorderThickness = new Thickness(6),
             GlassFrameThickness = new Thickness(0),
-            // No caption overlay: the X close button sits in the header row
-            // (y 16-45), and a 40px caption swallowed its clicks as drags.
-            // Window still resizes via ResizeBorderThickness.
+            // No caption strip: the header row drags the window itself (see
+            // Header_PreviewMouseLeftButtonDown), which keeps the X button
+            // clickable — a 40px caption swallowed its clicks as drags.
             CaptionHeight = 0,
         });
 
@@ -266,6 +267,10 @@ public partial class MainWindow : Window
     private void ResetSession_Click(object sender, RoutedEventArgs e) => _service.ResetSession();
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    // Title/accent-line area is the drag handle; the X button sits outside
+    // this StackPanel, so its clicks are never turned into a window drag.
+    private void Header_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => DragMove();
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
