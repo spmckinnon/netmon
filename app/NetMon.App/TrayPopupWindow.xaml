@@ -7,22 +7,23 @@
         WindowStyle="None" ResizeMode="NoResize" Opacity="0.95"
         ShowInTaskbar="False" Topmost="True"
         Background="{DynamicResource NetMon.ChartBackground}">
-    <Grid>
+    <Grid x:Name="RootGrid"
+          MouseLeftButtonDown="Body_MouseLeftButtonDown"
+          MouseMove="Body_MouseMove" MouseLeftButtonUp="Body_MouseLeftButtonUp">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Drag bar: manual move (DragMove needs an activated window). -->
+        <!-- Header. Dragging anywhere in the window moves it (root Grid
+             handlers); corners resize instead. -->
         <Border Background="{DynamicResource NetMon.Surface}" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource NetMon.Border}"
-                MouseLeftButtonDown="DragBar_MouseLeftButtonDown"
-                MouseMove="DragBar_MouseMove" MouseLeftButtonUp="DragBar_MouseLeftButtonUp">
+                BorderBrush="{DynamicResource NetMon.Border}">
             <DockPanel Margin="10,6">
                 <TextBlock Text="NetMon — last 5 minutes" FontWeight="SemiBold"
                            Foreground="{DynamicResource NetMon.Foreground}" VerticalAlignment="Center"/>
-                <TextBlock Text="Drag to move · drag a corner to resize" HorizontalAlignment="Right"
+                <TextBlock Text="Drag anywhere to move · drag a corner to resize" HorizontalAlignment="Right"
                            Foreground="{DynamicResource NetMon.MutedForeground}" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
